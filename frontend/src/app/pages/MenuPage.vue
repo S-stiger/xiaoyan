@@ -30,7 +30,7 @@ async function enterFeature(screen: Screen): Promise<void> {
         </span>
         <span class="feature-body">
           <b>算一卦</b>
-          <small>铜钱六爻 · 每次 1 积分</small>
+          <small>铜钱六爻 · 文化参考</small>
         </span>
         <span class="feature-arrow" aria-hidden="true">›</span>
       </button>
@@ -53,32 +53,19 @@ async function enterFeature(screen: Screen): Promise<void> {
         <span class="feature-arrow" aria-hidden="true">›</span>
       </button>
 
-      <button class="feature-card" type="button" @click="enterFeature('points')">
+      <button class="feature-card" type="button" @click="enterFeature('petBattle')">
         <span class="feature-icon">
           <svg viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="24" cy="24" r="18" fill="none" stroke="#B8873A" stroke-width="2" />
-            <path d="M24 12v24M17 18h10a4 4 0 0 1 0 8h-6a4 4 0 0 0 0 8h10" fill="none" stroke="#A83232" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="24" cy="27" r="13" fill="#F7F4ED" stroke="#B8873A" stroke-width="1.6" />
+            <circle cx="19" cy="25" r="1.8" fill="#2B2B2B" />
+            <circle cx="29" cy="25" r="1.8" fill="#2B2B2B" />
+            <path d="M21 32c2 2 4 2 6 0" fill="none" stroke="#A83232" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M15 14l3 5M33 14l-3 5" stroke="#A83232" stroke-width="1.6" stroke-linecap="round" />
           </svg>
         </span>
         <span class="feature-body">
-          <b>积分兑换</b>
-          <small>输入兑换码 · 领取积分</small>
-        </span>
-        <span class="feature-arrow" aria-hidden="true">›</span>
-      </button>
-
-      <button class="feature-card" type="button" @click="enterFeature('leaderboard')">
-        <span class="feature-icon">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <path d="M15 9h18v10a9 9 0 0 1-18 0V9Z" fill="#F7F4ED" stroke="#B8873A" stroke-width="2" />
-            <path d="M15 12h-4a4 4 0 0 0 4 6M33 12h4a4 4 0 0 1-4 6" fill="none" stroke="#B8873A" stroke-width="2" />
-            <path d="M24 28v6M19 36h10" stroke="#A83232" stroke-width="2.5" stroke-linecap="round" />
-            <path d="m24 14 1.6 3.2 3.4.5-2.5 2.4.6 3.4L24 21.8l-3.1 1.7.6-3.4-2.5-2.4 3.4-.5L24 14Z" fill="#A83232" />
-          </svg>
-        </span>
-        <span class="feature-body">
-          <b>积分排行榜</b>
-          <small>全站排名 · 所有人可见</small>
+          <b>宠物大乐斗</b>
+          <small>AI 托管历练 · 战力排行</small>
         </span>
         <span class="feature-arrow" aria-hidden="true">›</span>
       </button>

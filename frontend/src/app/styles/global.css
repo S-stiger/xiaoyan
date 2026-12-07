@@ -293,6 +293,34 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .modal .row { display: flex; gap: 10px; }
 .modal .row .btn { margin: 0; font-size: 14px; letter-spacing: 0; padding: 10px; }
 
+/* 登录输入时软键盘弹出：只重定位登录弹窗，不压缩/拖动整个应用容器 */
+html.login-keyboard .login-mask {
+  top: var(--keyboard-offset, 0px);
+  right: 0;
+  bottom: auto;
+  left: 0;
+  height: var(--keyboard-vh, 100%);
+  align-items: flex-start;
+  padding: 10px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+html.login-keyboard .login-mask::-webkit-scrollbar { display: none; }
+html.login-keyboard .login-panel { flex: none; padding: 12px 14px 10px; }
+html.login-keyboard .login-panel .seal,
+html.login-keyboard .login-panel .lead,
+html.login-keyboard .login-panel .tip { display: none; }
+html.login-keyboard .login-panel h3 { margin: 0 0 10px; }
+html.login-keyboard .field { margin-bottom: 6px; }
+html.login-keyboard .field span { margin-bottom: 2px; }
+html.login-keyboard .field input,
+html.login-keyboard .send-btn { height: 36px; }
+html.login-keyboard .submit { margin-top: 8px; }
+html.login-keyboard .skip { margin-top: 4px; }
+html.login-keyboard .dev-hint,
+html.login-keyboard .error { margin-top: 4px; }
+
 @media (prefers-reduced-motion: reduce) {
   .bagua-ring, .turtle.shake, .coins.shaking .coin, .shake-btn.busy svg, .interp-block, .gua-line.just-landed .gmark svg, .gua-line.just-landed .gmark::after, .book-glyphs.glow { animation: none !important; }
   .fly-coin, .book-half.right, .book-glyph { transition-duration: .1s !important; }

@@ -10,7 +10,7 @@
  * 再用最新配置渲染灯盘/赔率，然后才调用 spin。
  */
 import { iconSVG, hubIcon } from './slotIcons';
-import { sfx, setSoundOn, isSoundOn, unlockAudio } from './slotAudio';
+import { sfx, unlockAudio } from './slotAudio';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (n) => Math.floor(Math.random() * n);
@@ -67,9 +67,6 @@ export function createSlotGame(ctx) {
   let bound = false;
   let winTimer = null;        // 中奖飘字动画结束定时器，避免 class 残留导致再次进入重播
   const bets = Object.fromEntries(SYMBOL_IDS.map((id) => [id, 0]));
-
-  // 音效开关状态同步；真正的 AudioContext 解锁在用户手势同步栈中由 unlockAudio() 完成
-  const audio = () => isSoundOn() ? true : false;
 
   function toast(msg, ms = 1700) {
     if (destroyed) return;
@@ -370,7 +367,7 @@ export function createSlotGame(ctx) {
       toast('配置获取失败，请检查网络'); sfx.warn(); return;
     }
 
-    audio(); sfx.click(); sfx.rollStart();
+    unlockAudio(); sfx.click(); sfx.rollStart();
     const token = ++runId;
     phase = 'spinning';
     const betMap = { ...bets };
@@ -485,7 +482,7 @@ export function createSlotGame(ctx) {
   }
   async function playDouble(guess) {
     if (phase !== 'double') return;
-    audio(); sfx.click();
+    unlockAudio(); sfx.click();
     phase = 'settling'; setDoubleBtns(true);
     const token = runId;
     $('dice').classList.add('rolling');
@@ -595,15 +592,10 @@ export function createSlotGame(ctx) {
       if (added) sfx.betUp(); else sfx.warn();
       syncBetUI();
     });
-    $('soundBtn').addEventListener('click', () => {
-      const on = !isSoundOn();
-      setSoundOn(on);
-      $('soundBtn').textContent = on ? '♪ 音效' : '× 静音';
-      $('soundBtn').classList.toggle('on', !on);
-      if (on) sfx.click();
-      toast(on ? '音效已开启' : '音效已关闭');
-    });
     $('rulesBtn').addEventListener('click', () => { sfx.click(); $('rulesOverlay').classList.add('show'); });
+    // 积分兑换 / 排行榜入口：从功能菜单移到老虎机页右上角
+    $('pointsBtn').addEventListener('click', () => { sfx.click(); ctx.openPoints?.(); });
+    $('rankBtn').addEventListener('click', () => { sfx.click(); ctx.openLeaderboard?.(); });
     // 「调参」仅管理员可见（由页面按角色渲染）；点击直接进入参数配置页
     const debugBtn = $('debugBtn');
     if (debugBtn) {

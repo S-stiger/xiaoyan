@@ -25,6 +25,8 @@ onMounted(() => {
     api: slotApi,
     goBack: () => go('menu'),
     openAdmin: () => go('admin'),
+    openPoints: () => go('points'),
+    openLeaderboard: () => go('leaderboard'),
     isAdmin: () => auth.role === 'ADMIN',
   });
 });
@@ -49,7 +51,8 @@ onBeforeUnmount(() => controller?.destroy());
         <button class="nav-back" id="backBtn" aria-label="返回"></button>
         <div class="nav-title">老 虎 机</div>
         <div class="nav-side">
-          <button class="nav-btn" id="soundBtn">♪ 音效</button>
+          <button class="nav-btn" id="pointsBtn">兑换</button>
+          <button class="nav-btn" id="rankBtn">排行</button>
           <button v-if="auth.role === 'ADMIN'" class="nav-btn" id="debugBtn">调参</button>
           <button class="nav-btn" id="rulesBtn">规则</button>
         </div>

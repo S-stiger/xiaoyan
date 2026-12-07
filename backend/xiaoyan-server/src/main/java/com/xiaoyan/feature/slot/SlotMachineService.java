@@ -263,22 +263,6 @@ public class SlotMachineService {
         return data;
     }
 
-    /** 算一卦：每次起卦扣 1 积分，账户按 user_id 绑定，条件更新防并发超额。 */
-    @Transactional(rollbackFor = Exception.class)
-    public int consumeForDivination(Long userId) {
-        SlotConfig cfg = configService.current();
-        LaohujiAccount account = ensureAccount(userId, cfg.economy.initialPoints);
-        int deducted = accountMapper.update(null, new LambdaUpdateWrapper<LaohujiAccount>()
-                .eq(LaohujiAccount::getId, account.getId())
-                .ge(LaohujiAccount::getPoints, 1)
-                .setSql("points = points - 1"));
-        if (deducted == 0) {
-            throw new BusinessException(400, "积分不足，每次起卦消耗 1 积分");
-        }
-        LaohujiAccount after = accountMapper.selectById(account.getId());
-        return after == null ? 0 : after.getPoints();
-    }
-
     // ---------- 内部方法 ----------
 
     private LaohujiAccount ensureAccount(Long userId, int initialPoints) {

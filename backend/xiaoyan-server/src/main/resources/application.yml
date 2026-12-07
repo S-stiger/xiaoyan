@@ -66,3 +66,13 @@ logging:
 # 老虎机：默认参数写在 SlotConfigService.DEFAULT_JSON，首次启动落库；管理员可通过接口修改。
 slot:
   config-cache-ttl-seconds: 300
+
+# 宠物大乐斗：托管链接凭证的 AES 加密密钥，部署时务必用环境变量覆盖。
+# 只影响连接页展示的完整链接；鉴权用 SHA-256 哈希，与密钥无关。
+xiaoyan:
+  pet:
+    link-secret: ${XIAOYAN_PET_LINK_SECRET:xiaoyan-pet-link-dev-secret-32bytes!}
+    # 单场战斗节奏：challenge 只开战，readyAt 后 get_battle 才能结算；战斗之间没有冷却。
+    # AI 不要高频轮询：一个 pending 战斗最多每 poll-seconds 查一次即可。
+    battle-duration-seconds: ${XIAOYAN_PET_BATTLE_DURATION_SECONDS:45}
+    battle-poll-seconds: ${XIAOYAN_PET_BATTLE_POLL_SECONDS:10}

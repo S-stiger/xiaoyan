@@ -24,7 +24,7 @@ async function load(): Promise<void> {
 onScreenEnter('leaderboard', () => {
   if (!auth.loggedIn) {
     loading.value = false;
-    go('menu');
+    go('slot');
     openLogin(() => go('leaderboard'));
     return;
   }
@@ -34,7 +34,7 @@ onScreenEnter('leaderboard', () => {
 
 <template>
   <section class="screen rank-screen" v-show="app.screen === 'leaderboard'">
-    <NavBar title="积 分 排 行 榜" back @back="go('menu')" />
+    <NavBar title="积 分 排 行 榜" back @back="go('slot')" />
 
     <div v-if="loading" class="loading">加载中…</div>
     <div v-else class="rank-body">

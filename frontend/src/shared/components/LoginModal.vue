@@ -25,6 +25,11 @@ watch(email, () => {
   displayName.value = '';
 });
 
+// 登录层关闭时主动失焦，确保移动端软键盘一并收起、视口恢复
+watch(() => auth.loginOpen, (open) => {
+  if (!open && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+});
+
 function messageOf(e: unknown): string {
   return e instanceof ApiError ? e.message : '操作失败，请稍后重试';
 }

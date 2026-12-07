@@ -49,7 +49,7 @@ onScreenEnter('points', () => {
   lastGain.value = null;
   if (!auth.loggedIn) {
     loading.value = false;
-    go('menu');
+    go('slot');
     openLogin(() => go('points'));
     return;
   }
@@ -59,7 +59,7 @@ onScreenEnter('points', () => {
 
 <template>
   <section class="screen points-screen" v-show="app.screen === 'points'">
-    <NavBar title="积 分 兑 换" back @back="go('menu')" />
+    <NavBar title="积 分 兑 换" back @back="go('slot')" />
 
     <div class="points-body">
       <div class="balance-card">

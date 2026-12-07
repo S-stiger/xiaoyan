@@ -13,6 +13,7 @@ import AdminConfigPage from '../slot/pages/AdminConfigPage.vue';
 import AdminCodesPage from '../slot/pages/AdminCodesPage.vue';
 import PointsPage from '../slot/pages/PointsPage.vue';
 import LeaderboardPage from '../slot/pages/LeaderboardPage.vue';
+import PetBattlePage from '../pet/pages/PetBattlePage.vue';
 import { app, closeBook, closeModal, go } from './stores/app';
 import { auth, initAuth, openLogin } from './stores/auth';
 
@@ -62,6 +63,7 @@ onMounted(() => {
     <AdminCodesPage />
     <PointsPage />
     <LeaderboardPage />
+    <PetBattlePage />
 
     <div id="flyLayer"></div>
 

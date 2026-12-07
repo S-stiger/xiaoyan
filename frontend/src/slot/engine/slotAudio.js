@@ -1,9 +1,7 @@
 // 老虎机音效引擎：全部音效均为内嵌 mp3（base64，零外部依赖），需要时直接播放。
 // 含实体街机录音、离线合成音效、统一中文语音；所有设备播放同一份音频，手机/电脑一致。
+// 音效始终开启，不提供手动开关；state.on 供内部统一判断。
 const state = { on: true };
-
-export function setSoundOn(on) { state.on = on; }
-export function isSoundOn() { return state.on; }
 
 /* ---------- 音频引擎：全部内嵌 mp3（base64，零外部依赖） ----------
    实体街机录音 / 离线合成音效（原 Web Audio tone/noise）/ 统一中文语音；

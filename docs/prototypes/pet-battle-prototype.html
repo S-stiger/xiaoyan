@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>宠物大乐斗 · UI 交互原型 v1.2</title>
+<style>
+:root{
+  --paper:#F7F4ED; --card:#FFFDF8; --ink:#2B2B2B; --muted:#6B6B6B; --hint:#9A9A9A;
+  --accent:#A83232; --accent-soft:rgba(168,50,50,.10); --line:#6B7A75;
+  --border:#E5DFD3; --gold:#B8873A; --gold-line:#D8C9A8;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+html,body{margin:0;height:100%;}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#E9E4D9;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.stage{display:flex;align-items:center;gap:34px;}
+.phone{position:relative;width:390px;height:780px;max-height:100vh;background:var(--paper);border-radius:26px;overflow:hidden;box-shadow:0 24px 70px rgba(43,43,43,.3),0 0 0 1px #CFC6B2,0 0 0 5px rgba(255,255,255,.4);}
+.phone::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;background-image:radial-gradient(rgba(120,100,60,.055) 1px,transparent 1px);background-size:5px 5px;}
+.screen{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;padding:12px 18px 10px;}
+.navbar{height:44px;flex:none;display:grid;grid-template-columns:36px 1fr 36px;align-items:center;border-bottom:1px solid var(--border);}
+.nav-title{text-align:center;font-family:serif;font-size:20px;letter-spacing:4px;font-weight:500;}
+.icon-btn{width:32px;height:32px;border:1px solid var(--border);background:var(--card);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;cursor:pointer;}
+.icon-btn:active{transform:scale(.92);}
+.nav-back::before{content:"";width:9px;height:9px;border-left:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(45deg);margin-left:3px;}
+.tabs{height:42px;flex:none;display:flex;border-bottom:1px solid var(--border);}
+.tab{flex:1;text-align:center;font-size:13px;color:var(--muted);padding:12px 0;position:relative;cursor:pointer;}
+.tab.on{color:var(--accent);font-weight:500;}
+.tab.on::after{content:"";position:absolute;bottom:-1px;left:22%;right:22%;height:2px;background:var(--accent);}
+.content{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 2px 4px;}
+.content::-webkit-scrollbar{display:none;}
+.pane{display:none;}
+.pane.on{display:block;}
+.footer{height:28px;flex:none;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--hint);border-top:1px solid var(--border);padding-top:5px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;}
+.row{display:flex;align-items:center;justify-content:space-between;}
+.muted{color:var(--muted);font-size:12px;}
+.hint{color:var(--hint);font-size:11px;}
+.big{font-family:serif;font-size:26px;font-weight:500;line-height:1.1;}
+.avatar{width:52px;height:52px;border-radius:50%;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:500;color:var(--accent);border:1px solid rgba(168,50,50,.25);}
+.pet-stage{position:relative;height:214px;padding:0;overflow:hidden;background:radial-gradient(circle at 50% 34%,#FFFDF7,#F3EBDB 62%,#E7DDC9);}
+.pet-stage::before{content:"";position:absolute;left:50%;top:28px;width:150px;height:150px;transform:translateX(-50%);border:1px solid rgba(168,50,50,.14);border-radius:50%;box-shadow:0 0 0 16px rgba(168,50,50,.035),0 0 0 32px rgba(107,122,117,.025);}
+.pet-stage::after{content:"";position:absolute;left:50%;bottom:22px;width:150px;height:18px;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(43,43,43,.14),transparent 70%);}
+.pet-figure{position:absolute;left:50%;bottom:26px;width:112px;height:136px;transform:translateX(-50%) perspective(420px) rotateX(7deg) rotateY(var(--ry,0deg));filter:drop-shadow(0 8px 6px rgba(43,43,43,.16));animation:petFloat 2.8s ease-in-out infinite;}
+@keyframes petFloat{0%,100%{margin-bottom:0}50%{margin-bottom:7px}}
+.pet-body{position:absolute;left:18px;bottom:0;width:76px;height:76px;border-radius:46% 46% 40% 40%;background:radial-gradient(circle at 34% 26%,#646067,#403c43 72%);border:2px solid #2b2118;}
+.pet-belly{position:absolute;left:34px;bottom:10px;width:44px;height:48px;border-radius:50%;background:#E9DFCC;border:1px solid rgba(43,33,24,.5);}
+.pet-head{position:absolute;left:7px;top:0;width:98px;height:86px;border-radius:50%;background:radial-gradient(circle at 34% 24%,#646067,#403c43 72%);border:2px solid #2b2118;z-index:2;}
+.pet-ear{position:absolute;top:18px;width:28px;height:46px;border-radius:50%;background:#56525a;border:2px solid #2b2118;z-index:1;}
+.pet-ear.l{left:4px;transform:rotate(24deg);}.pet-ear.r{right:4px;transform:rotate(-24deg);}
+.pet-eye{position:absolute;top:34px;width:22px;height:25px;border-radius:50%;background:#FFFDF7;border:1px solid #2b2118;}
+.pet-eye.l{left:22px;}.pet-eye.r{right:22px;}
+.pet-eye::after{content:"";position:absolute;left:7px;top:6px;width:9px;height:12px;border-radius:50%;background:#242126;}
+.pet-mouth{position:absolute;left:44px;top:60px;width:14px;height:8px;border-bottom:2px solid #2b2118;border-radius:0 0 12px 12px;}
+.pet-arm{position:absolute;top:67px;width:28px;height:38px;border-radius:50%;background:#56525a;border:2px solid #2b2118;}
+.pet-arm.l{left:4px;transform:rotate(-18deg);}.pet-arm.r{right:4px;transform:rotate(18deg);}
+.pet-weapon{position:absolute;right:-8px;top:70px;width:9px;height:50px;border-radius:5px;background:#8A5A3B;border:2px solid #2b2118;transform:rotate(28deg);}
+.pet-figure.feather .pet-body,.pet-figure.feather .pet-head{background:radial-gradient(circle at 34% 26%,#8DBAAE,#628C80 72%);}
+.pet-figure.feather .pet-ear{background:#7EA99B;border-radius:50% 50% 24% 24%;}
+.pet-figure.feather .pet-arm{background:#7EA99B;}
+.pet-figure.feather .pet-weapon{background:#C4CBD0;}
+.pet-figure.claw .pet-body,.pet-figure.claw .pet-head{background:radial-gradient(circle at 34% 26%,#EDA66E,#C57947 72%);}
+.pet-figure.claw .pet-ear{background:#D38A55;border-radius:60% 60% 12% 12%;height:40px;}
+.pet-figure.claw .pet-arm{background:#D38A55;}
+.pet-stage-info{position:absolute;left:14px;bottom:22px;z-index:3;}
+.pet-stage-power{position:absolute;right:14px;bottom:22px;text-align:right;z-index:3;}
+.pet-stage-tip{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:10px;color:var(--hint);z-index:3;}
+.chip{display:inline-block;font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:999px;color:var(--muted);margin:0 5px 5px 0;background:#FFFCF5;}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid rgba(168,50,50,.25);}
+.badge.gray{background:#F1EFE8;color:var(--muted);border-color:var(--border);}
+.bar{height:6px;border-radius:3px;background:#EFE9DC;overflow:hidden;margin-top:6px;}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:3px;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.stat{background:var(--paper);border:1px solid var(--border);border-radius:10px;padding:9px 10px;}
+.stat .k{font-size:11px;color:var(--muted);}
+.stat .v{font-family:serif;font-size:17px;font-weight:500;margin-top:2px;}
+.seg{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:10px;background:var(--card);}
+.seg>div{flex:1;text-align:center;font-size:12px;padding:8px 0;color:var(--muted);cursor:pointer;}
+.seg>div.on{background:var(--accent-soft);color:var(--accent);font-weight:500;}
+.list-item{border-bottom:1px solid var(--border);padding:10px 2px;cursor:pointer;}
+.list-item:last-child{border-bottom:none;}
+.result-bar{width:3px;border-radius:2px;background:var(--accent);margin-right:10px;}
+.result-bar.lose{background:var(--muted);}
+.rank-no{width:28px;text-align:center;font-family:serif;font-size:15px;font-weight:500;color:var(--muted);}
+.rank-no.top{color:var(--accent);}
+.btn{border:1px solid var(--accent);color:var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 12px;font-size:12px;cursor:pointer;}
+.btn:active{transform:scale(.96);}
+.btn.plain{border-color:var(--border);color:var(--muted);background:var(--card);}
+.btn.block{width:100%;text-align:center;padding:11px 0;font-size:13px;}
+.mask{position:absolute;inset:0;background:rgba(43,43,43,.35);z-index:20;display:none;}
+.mask.on{display:block;}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:72%;background:var(--card);border-radius:18px 18px 0 0;z-index:21;padding:16px 18px 22px;display:none;overflow-y:auto;}
+.sheet.on{display:block;}
+.sheet h3{margin:0 0 12px;font-size:15px;font-weight:500;}
+.full{position:absolute;inset:0;background:var(--paper);z-index:22;display:none;flex-direction:column;padding:12px 18px 16px;}
+.full.on{display:flex;}
+.sheet input{width:100%;border:1px solid var(--border);border-radius:8px;padding:9px 10px;font-size:13px;background:#FFFCF5;color:var(--ink);user-select:text;-webkit-user-select:text;font-family:inherit;}
+.species{display:flex;gap:8px;margin:10px 0;}
+.species>div{flex:1;border:1px solid var(--border);border-radius:10px;padding:10px 4px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;}
+.species>div.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);}
+.toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);background:rgba(43,43,43,.92);color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;z-index:30;opacity:0;transition:.2s;pointer-events:none;white-space:nowrap;}
+.toast.on{opacity:1;}
+pre{font-family:var(--font-mono,monospace);font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-all;color:var(--muted);background:var(--paper);border:1px solid var(--border);border-radius:8px;padding:10px;margin:8px 0 0;}
+.note{font-size:11px;color:var(--hint);line-height:1.6;margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="stage">
+<div class="phone">
+<div class="screen">
+  <div class="navbar">
+    <div class="icon-btn nav-back" title="返回"></div>
+    <div class="nav-title">宠物大乐斗</div>
+    <div class="icon-btn" title="规则" onclick="openSheet('ruleSheet')">?</div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="content" id="content"></div>
+  <div class="footer"><span id="updated">上次更新 17:25:10</span><span onclick="refresh()">↻ 刷新</span></div>
+</div>
+
+<div class="mask" id="mask" onclick="closeAll()"></div>
+
+<div class="sheet" id="ruleSheet">
+  <div class="row"><h3>规则说明</h3><span class="icon-btn" onclick="closeAll()">×</span></div>
+  <div class="seg" style="margin-top:10px"><div id="ruleOwner" class="on" onclick="setRuleTab('owner')">主人版</div><div id="ruleAgent" onclick="setRuleTab('agent')">智能体版</div></div>
+  <div id="ruleBody"></div>
+</div>
+
+<div class="sheet" id="createSheet">
+  <div class="row"><h3>创建宠物</h3><span class="icon-btn" onclick="closeAll()">×</span></div>
+  <div class="muted" style="margin-bottom:6px">名字</div>
+  <input id="petName" maxlength="16" value="小墨" />
+  <div class="muted" style="margin:12px 0 0">形象</div>
+  <div class="species" id="speciesBox">
+    <div class="on" data-sp="墨团">墨团</div><div data-sp="青羽">青羽</div><div data-sp="赤爪">赤爪</div>
+  </div>
+  <div class="btn block" onclick="createPet()">确认创建</div>
+  <div class="note">创建后系统初始化四维、基础武器技能，并生成一条托管链接。</div>
+</div>
+
+<div class="sheet" id="skillSheet">
+  <div class="row"><h3 id="skillTitle">详情</h3><span class="icon-btn" onclick="closeAll()">×</span></div>
+  <div id="skillBody"></div>
+</div>
+
+<div class="sheet" id="eventSheet">
+  <div class="row"><h3>最近动作</h3><span class="icon-btn" onclick="closeAll()">×</span></div>
+  <div id="eventBody"></div>
+</div>
+
+<div class="sheet" id="opponentSheet">
+  <div class="row"><h3>公开面板</h3><span class="icon-btn" onclick="closeAll()">×</span></div>
+  <div id="opponentBody"></div>
+</div>
+
+<div class="sheet" id="confirmSheet">
+  <div class="row"><h3 id="confirmTitle">确认操作</h3><span class="icon-btn" onclick="closeAll()">×</span></div>
+  <div class="muted" id="confirmText" style="line-height:1.7"></div>
+  <div style="display:flex;gap:8px;margin-top:14px">
+    <div class="btn plain" style="flex:1;text-align:center" onclick="closeAll()">取消</div>
+    <div class="btn" style="flex:1;text-align:center" id="confirmOk">确认</div>
+  </div>
+</div>
+
+<div class="full" id="battleDetail">
+  <div class="navbar">
+    <div class="icon-btn nav-back" onclick="closeAll()"></div>
+    <div class="nav-title">战报详情</div>
+    <div class="icon-btn" onclick="closeAll()">×</div>
+  </div>
+  <div class="content" id="battleDetailBody" style="padding-top:12px"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+</div>
+</div>
+
+<script>
+var TABS = ['pet','battle','task','rank','agent'];
+var TAB_NAMES = {pet:'宠物',battle:'战报',task:'任务',rank:'排行',agent:'连接'};
+var state = {
+  tab:'pet', battleMode:'all', rankType:'power', ruleTab:'owner', species:'墨团',
+  pet:{name:'小墨',species:'墨团',level:18,exp:1230,nextExp:1500,title:'乐斗好手',power:1234,stamina:75,recover:'00:09',ai:'在线',task:'三天内冲到 20 级',nextAction:'3 分钟后'},
+  dailyQuests:[
+    {title:'历练 3 次',progress:3,target:3,rewardExp:60,rewardPoints:20,status:'DONE'},
+    {title:'战斗 2 场',progress:1,target:2,rewardExp:80,rewardPoints:30,status:'RUNNING'},
+    {title:'赢下 1 场',progress:1,target:1,rewardExp:100,rewardPoints:40,status:'DONE'},
+    {title:'完成 1 次副本',progress:0,target:1,rewardExp:80,rewardPoints:30,status:'RUNNING'},
+    {title:'休息 1 次',progress:0,target:1,rewardExp:30,rewardPoints:10,status:'RUNNING'}
+  ],
+  attrs:{life:128,str:34,agi:27,spd:41,dodge:'18%',crit:'12%',combo:2},
+  weapons:[{name:'判官笔',type:'小型',star:4,level:3},{name:'平底锅',type:'中型',star:3,level:2},{name:'龙卷风',type:'大型',star:2,level:4}],
+  skills:[{name:'天生大力',type:'被动',star:4,level:3},{name:'快人一步',type:'被动',star:5,level:2},{name:'皮糙肉厚',type:'被动',star:3,level:4},{name:'无影手',type:'被动',star:2,level:2}],
+  battles:[
+    {mode:'pvp',result:'WIN',opp:'疾风小侠',lv:19,time:'17:02',exp:82,power:6},
+    {mode:'pve',result:'WIN',opp:'副本·竹林 初级',lv:'',time:'16:40',exp:60,power:3},
+    {mode:'pvp',result:'LOSE',opp:'铁甲龟',lv:21,time:'15:55',exp:30,power:-2},
+    {mode:'pve',result:'WIN',opp:'副本·山洞 中级',lv:'',time:'昨天',exp:100,power:5}
+  ],
+  tasks:{current:{text:'三天内冲到 20 级',status:'RUNNING',prog:'18 / 20 级',pct:90,time:'今天 09:12',actions:14},history:[
+    {text:'主修速度流',status:'DONE',prog:'速度 41',time:'昨天 20:10',actions:9},
+    {text:'挑战排行榜前 5',status:'SUPERSEDED',prog:'未开始',time:'12-02',actions:0}
+  ]},
+  rank:[
+    {no:1,name:'雷霆啄',owner:'风***',lv:32,power:2140,wins:88,points:1420},
+    {no:2,name:'铁甲龟',owner:'石***',lv:30,power:1890,wins:76,points:1210},
+    {no:3,name:'疾风小侠',owner:'林***',lv:28,power:1750,wins:70,points:1090},
+    {no:4,name:'墨影',owner:'陈***',lv:26,power:1620,wins:64,points:980},
+    {no:5,name:'青羽仙',owner:'周***',lv:25,power:1510,wins:59,points:900},
+    {no:12,name:'小墨',owner:'我',lv:18,power:1234,wins:31,points:520,self:true}
+  ],
+  agent:{authorized:true,link:'https://xiaoyan.example.com/p/PET_9f3ac81d5e2b47a6'},
+  events:[
+    {a:'challenge',t:'17:02',d:'擂台挑战 疾风小侠 · 胜'},
+    {a:'train',t:'16:40',d:'副本·竹林 初级 · +60 经验'},
+    {a:'configure',t:'16:20',d:'装备 判官笔 / 平底锅'},
+    {a:'set_goal',t:'09:12',d:'下达任务：三天内冲到 20 级'},
+    {a:'rest',t:'08:30',d:'休息 · 体力 +20'}
+  ]
+};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._timer);t._timer=setTimeout(function(){t.classList.remove('on');},1500);}
+function refresh(){toast('已刷新');$('updated').textContent='上次更新 '+new Date().toTimeString().slice(0,8);}
+function openSheet(id){$('mask').classList.add('on');$(id).classList.add('on');}
+function closeAll(){['ruleSheet','createSheet','skillSheet','eventSheet','opponentSheet','confirmSheet'].forEach(function(id){$(id).classList.remove('on');});$('battleDetail').classList.remove('on');$('mask').classList.remove('on');}
+var petDragX=0,petDragging=false;
+function petDragStart(e){petDragging=true;petDragX=e.clientX;if(e.currentTarget.setPointerCapture)e.currentTarget.setPointerCapture(e.pointerId);}
+function petDragMove(e){if(!petDragging)return;var el=e.currentTarget;var ry=parseFloat(el.getAttribute('data-ry')||'0')+(e.clientX-petDragX)*0.5;petDragX=e.clientX;el.setAttribute('data-ry',ry);el.style.setProperty('--ry',ry+'deg');}
+function petDragEnd(e){petDragging=false;if(e.currentTarget.releasePointerCapture)e.currentTarget.releasePointerCapture(e.pointerId);}
+
+function switchTab(tab){state.tab=tab;render();}
+
+function renderTabs(){
+  $('tabs').innerHTML=TABS.map(function(t){return '<div class="tab '+(state.tab===t?'on':'')+'" onclick="switchTab(\''+t+'\')">'+TAB_NAMES[t]+'</div>';}).join('');
+}
+
+function renderPet(){
+  var a=state.attrs,p=state.pet;
+  var stars=function(n){var s='';for(var i=0;i<5;i++)s+=i<n?'★':'☆';return s;};
+  var spClass=p.species==='青羽'?'feather':(p.species==='赤爪'?'claw':'ink');
+  return ''
+  +'<div class="card pet-stage">'
+  +'<div class="pet-figure '+spClass+'" onpointerdown="petDragStart(event)" onpointermove="petDragMove(event)" onpointerup="petDragEnd(event)" onclick="toast(\'宠物开心地晃了晃\')">'
+  +'<div class="pet-ear l"></div><div class="pet-ear r"></div><div class="pet-body"></div><div class="pet-belly"></div>'
+  +'<div class="pet-arm l"></div><div class="pet-arm r"></div><div class="pet-weapon"></div>'
+  +'<div class="pet-head"><div class="pet-eye l"></div><div class="pet-eye r"></div><div class="pet-mouth"></div></div>'
+  +'</div>'
+  +'<div class="pet-stage-info"><div style="font-family:serif;font-size:18px;font-weight:500">'+esc(p.name)+'</div><div class="muted">'+esc(p.title)+' · '+p.level+' 级</div></div>'
+  +'<div class="pet-stage-power"><div class="big">'+p.power+'</div><div class="muted">战力</div></div>'
+  +'<div class="pet-stage-tip">轻触互动 · 左右拖动转向 · 当前形象 '+esc(p.species)+'</div></div>'
+  +'<div class="card"><div class="muted">经验 '+p.exp+' / '+p.nextExp+' <span class="hint" style="float:right">+56 较昨日</span></div><div class="bar"><i style="width:'+Math.round(p.exp/p.nextExp*100)+'%"></i></div></div>'
+  +'<div class="card"><div class="muted" style="margin-bottom:8px">四维属性</div><div class="grid2">'
+  +'<div class="stat"><div class="k">生命</div><div class="v">'+a.life+'</div></div>'
+  +'<div class="stat"><div class="k">力量</div><div class="v">'+a.str+'</div></div>'
+  +'<div class="stat"><div class="k">敏捷</div><div class="v">'+a.agi+'</div></div>'
+  +'<div class="stat"><div class="k">速度</div><div class="v">'+a.spd+'</div></div></div>'
+  +'<div style="margin-top:10px"><span class="chip">闪避 '+a.dodge+'</span><span class="chip">暴击 '+a.crit+'</span><span class="chip">连击 '+a.combo+'</span></div></div>'
+  +'<div class="card"><div class="muted" style="margin-bottom:8px">武器 / 技能</div>'
+  +state.weapons.map(function(w){return '<div class="list-item" onclick="showSkill(\''+esc(w.name)+'\',\''+esc(w.type)+'\','+w.star+','+w.level+',\'武器\')"><div class="row"><div><span style="font-size:13px;font-weight:500">'+esc(w.name)+'</span> <span class="hint">'+esc(w.type)+' · '+w.level+' 级</span></div><span class="badge gray">'+stars(w.star)+'</span></div></div>';}).join('')
+  +state.skills.map(function(s){return '<div class="list-item" onclick="showSkill(\''+esc(s.name)+'\',\''+esc(s.type)+'\','+s.star+','+s.level+',\'技能\')"><div class="row"><div><span style="font-size:13px;font-weight:500">'+esc(s.name)+'</span> <span class="hint">'+esc(s.type)+' · '+s.level+' 级</span></div><span class="badge gray">'+stars(s.star)+'</span></div></div>';}).join('')
+  +'</div>'
+  +'<div class="card"><div class="row"><span class="muted">体力 '+p.stamina+' / 100</span><span class="hint">下次 +1 '+p.recover+'</span></div><div class="bar"><i style="width:'+p.stamina+'%"></i></div>'
+  +'<div class="row" style="margin-top:10px"><span class="muted">托管状态 '+p.ai+'</span><span class="hint" onclick="openSheet(\'eventSheet\')" style="cursor:pointer;text-decoration:underline">最近动作 ›</span></div>'
+  +(p.nextAction?'<div class="row" style="margin-top:8px"><span class="muted">当前战斗</span><span class="hint">'+esc(p.opponent||'副本守卫')+' · 38 秒后出结果</span></div>':'')
+  +'<div class="row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><span class="muted">当前任务</span><span style="font-size:12px;color:var(--accent)" onclick="switchTab(\'task\')">'+esc(p.task)+' ›</span></div></div>';
+}
+
+function renderBattles(){
+  var list=state.battles.filter(function(b){return state.battleMode==='all'||b.mode===state.battleMode;});
+  return '<div class="seg"><div class="'+(state.battleMode==='all'?'on':'')+'" onclick="setBattleMode(\'all\')">全部</div><div class="'+(state.battleMode==='pvp'?'on':'')+'" onclick="setBattleMode(\'pvp\')">擂台</div><div class="'+(state.battleMode==='pve'?'on':'')+'" onclick="setBattleMode(\'pve\')">副本</div></div>'
+  +(state.battleMode==='all'?'<div class="card"><div class="list-item" style="display:flex;align-items:center;cursor:default" onclick="toast(\'战斗进行中，结果将在结算后揭晓\')"><div class="result-bar"></div><div style="flex:1"><div style="font-size:13px;font-weight:500">初级副本守卫</div><div class="hint" style="margin-top:3px">战斗中 · 38 秒后出结果 · 战况直播中</div></div><span class="badge">进行中</span></div><div class="hint" style="padding:0 12px 10px;line-height:1.7">战况直播 · 第 2/6 回合<br>第 1 回合：墨团 普攻，伤害 14（对手剩余 49 血）<br>第 2 回合：墨团 暴击，伤害 21（对手剩余 28 血）<br>智能体会同步把战况讲给你听</div></div>':'')
+  +(list.length?'': '<div class="card muted">暂无战报，智能体尚未出战</div>')
+  +list.map(function(b,i){return '<div class="card"><div class="list-item" onclick="showBattle('+state.battles.indexOf(b)+')" style="display:flex;align-items:center"><div class="result-bar '+(b.result==='LOSE'?'lose':'')+'"></div><div style="flex:1"><div style="font-size:13px;font-weight:500">'+esc(b.opp)+(b.lv?' · '+b.lv+' 级':'')+'</div><div class="hint" style="margin-top:3px">'+esc(b.time)+' · 经验 +'+b.exp+'</div></div><div style="text-align:right"><div style="font-size:13px;font-weight:500;color:'+(b.result==='WIN'?'var(--accent)':'var(--muted)')+'">'+(b.result==='WIN'?'胜':'负')+'</div><div class="hint">'+(b.power>=0?'+':'')+b.power+' 战力</div></div></div></div>';}).join('');
+}
+
+function renderTasks(){
+  var c=state.tasks.current;
+  var statusText={RUNNING:'进行中',DONE:'已完成',SUPERSEDED:'已被覆盖'};
+  var done=state.dailyQuests.filter(function(q){return q.status==='DONE';}).length;
+  return '<div class="muted" style="margin-bottom:8px">今日任务 <span class="badge">'+done+' / '+state.dailyQuests.length+'</span></div>'
+  +state.dailyQuests.map(function(q){return '<div class="card" style="margin-bottom:6px"><div class="row"><span style="font-size:13px;font-weight:500">'+esc(q.title)+'</span><span class="badge '+(q.status==='DONE'?'':'gray')+'">'+(q.status==='DONE'?'已完成':q.progress+'/'+q.target)+'</span></div><div class="bar" style="margin:8px 0 6px"><i style="width:'+Math.round(q.progress/q.target*100)+'%"></i></div><div class="hint">奖励 经验 +'+q.rewardExp+' · 积分 +'+q.rewardPoints+'</div></div>';}).join('')
+  +'<div class="card" style="border-color:var(--gold-line);background:#FFFDF4"><div class="hint">自定义任务由外部智能体对话下达，此处仅展示</div></div>'
+  +'<div class="card"><div class="row"><span style="font-size:13px;font-weight:500">当前任务</span><span class="badge '+(c.status==='RUNNING'?'':'gray')+'">'+statusText[c.status]+'</span></div>'
+  +'<div style="font-size:14px;margin:10px 0 4px">'+esc(c.text)+'</div><div class="muted">目标 '+esc(c.prog)+'</div><div class="bar"><i style="width:'+c.pct+'%"></i></div>'
+  +'<div class="row" style="margin-top:10px"><span class="hint">'+esc(c.time)+'</span><span class="hint">已执行 '+c.actions+' 次动作</span></div></div>'
+  +'<div class="card"><div class="muted" style="margin-bottom:6px">历史任务</div>'
+  +state.tasks.history.map(function(h){return '<div class="list-item"><div class="row"><div><div style="font-size:13px">'+esc(h.text)+'</div><div class="hint">'+esc(h.time)+' · '+esc(h.prog)+'</div></div><span class="badge gray">'+statusText[h.status]+'</span></div></div>';}).join('')
+  +'</div><div class="btn plain block" onclick="openSheet(\'eventSheet\')">查看最近动作</div>';
+}
+
+function renderRank(){
+  var key=state.rankType;
+  var sorted=state.rank.slice().sort(function(a,b){return b[key]-a[key];});
+  var me=sorted.filter(function(r){return r.self;})[0];
+  var no=sorted.indexOf(me)+1;
+  return '<div class="seg"><div class="'+(key==='power'?'on':'')+'" onclick="setRankType(\'power\')">战力</div><div class="'+(key==='wins'?'on':'')+'" onclick="setRankType(\'wins\')">胜场</div><div class="'+(key==='points'?'on':'')+'" onclick="setRankType(\'points\')">积分</div></div>'
+  +'<div class="card" style="border-color:var(--gold-line);background:#FFFDF4"><div class="row"><div><div class="muted">我的排名</div><div class="big">#'+no+'</div></div><div style="text-align:right"><div class="muted">'+esc(me.name)+'</div><div style="font-size:13px;font-weight:500">'+me[key]+' '+(key==='power'?'战力':key==='wins'?'胜':'积分')+'</div></div></div></div>'
+  +'<div class="card">'+sorted.map(function(r,i){return '<div class="list-item" '+(r.self?'':'onclick="showOpponent('+state.rank.indexOf(r)+')"')+' style="display:flex;align-items:center;gap:10px"><div class="rank-no '+(i<3?'top':'')+'">'+(i+1)+'</div><div style="flex:1"><div style="font-size:13px;font-weight:500">'+esc(r.name)+(r.self?'（我）':'')+'</div><div class="hint">'+esc(r.owner)+' · Lv.'+r.lv+'</div></div><div style="font-size:13px;font-weight:500">'+r[key]+'</div></div>';}).join('')+'</div>';
+}
+
+function stepNo(n){return '<span style="display:inline-flex;width:18px;height:18px;flex:none;align-items:center;justify-content:center;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:11px;margin-right:8px">'+n+'</span>';}
+function renderAgent(){
+  var a=state.agent;
+  if(!a.authorized){
+    return '<div class="card"><div class="row"><span style="font-weight:500">还没有开启托管</span><span class="badge gray">未开启</span></div><div class="muted" style="margin-top:10px;line-height:1.7">开启后会生成一条链接，发给 AI，它就会自动照料你的宠物。你不需要懂任何设置。</div><div class="btn block" style="margin-top:12px" onclick="enableAgent()">开启托管</div></div>'
+    +'<div class="card"><div class="muted" style="margin-bottom:8px">开启后你会得到</div><div class="hint" style="line-height:1.8">一条链接 · 复制按钮 · 三步使用说明<br>链接里会写好智能体该怎么照料宠物</div></div>';
+  }
+  window._link=a.link;
+  return '<div class="card"><div class="row"><span style="font-weight:500">智能体托管已开启</span><span class="badge">进行中</span></div><div class="muted" style="margin-top:10px;line-height:1.8">绑定宠物：'+esc(state.pet.name)+'<br>最近读取：刚刚 · 今日动作 12 次</div></div>'
+  +'<div class="card"><div class="row"><span class="muted">托管链接</span><span class="hint" onclick="setRuleTab(\'agent\');openSheet(\'ruleSheet\')" style="cursor:pointer;text-decoration:underline">链接里写了什么 ›</span></div>'
+  +'<div style="margin-top:8px;padding:10px;border:1px dashed var(--gold-line);border-radius:8px;background:var(--paper);font-size:12px;line-height:1.7;word-break:break-all;user-select:text;-webkit-user-select:text">'+esc(a.link)+'</div>'
+  +'<div class="btn block" style="margin-top:10px" onclick="copyLink()">复制链接</div>'
+  +'<div class="note">这条链接里已经写好智能体需要的一切说明，你不需要配置任何东西。</div></div>'
+  +'<div class="card"><div class="muted" style="margin-bottom:6px">怎么用</div>'
+  +'<div class="list-item" style="display:flex;align-items:flex-start;cursor:default">'+stepNo(1)+'<div style="font-size:12px">复制上面的链接</div></div>'
+  +'<div class="list-item" style="display:flex;align-items:flex-start;cursor:default">'+stepNo(2)+'<div style="font-size:12px">发给 AI，说「按链接里的说明接管我的宠物」</div></div>'
+  +'<div class="list-item" style="display:flex;align-items:flex-start;cursor:default">'+stepNo(3)+'<div style="font-size:12px">回来刷新这个页面，就能看到它的历练和战绩</div></div></div>'
+  +'<div class="card"><div class="muted" style="margin-bottom:8px">管理</div><div style="display:flex;gap:8px"><div class="btn plain" style="flex:1;text-align:center" onclick="askPause()">暂停托管</div><div class="btn plain" style="flex:1;text-align:center" onclick="askReset()">重置链接</div></div>'
+  +'<div class="btn plain block" style="margin-top:8px" onclick="openSheet(\'createSheet\')">重新创建宠物</div>'
+  +'<div class="note">请不要把链接公开发布；别人拿到也能操作你的宠物。</div></div>';
+}
+
+function render(){
+  renderTabs();
+  var html = state.tab==='pet'?renderPet():state.tab==='battle'?renderBattles():state.tab==='task'?renderTasks():state.tab==='rank'?renderRank():renderAgent();
+  $('content').innerHTML='<div class="pane on">'+html+'</div>';
+  $('content').scrollTop=0;
+}
+
+function setBattleMode(m){state.battleMode=m;render();}
+function setRankType(t){state.rankType=t;render();}
+function setRuleTab(t){state.ruleTab=t;$('ruleOwner').classList.toggle('on',t==='owner');$('ruleAgent').classList.toggle('on',t==='agent');renderRule();}
+function renderRule(){
+  $('ruleBody').innerHTML=state.ruleTab==='owner'
+    ?'<div class="card"><div class="muted">四维</div><div style="line-height:1.8;margin-top:6px">生命承伤、力量决定伤害、敏捷决定闪避、速度决定先手与连击。升级随机 +1 属性；潜心修炼两维各 +1，不再保底给装备。</div></div><div class="card"><div class="muted">次数与节奏</div><div style="line-height:1.8;margin-top:6px">历练（含刷副本）和挑战各 10 次/天，分开计数。次数用尽仍可继续，只是没有经验，装备掉落照常。战斗之间没有冷却；每场战斗约 45 秒，逐回合战况由智能体边打边讲给你听，到点才揭晓胜负。</div></div><div class="card"><div class="muted">装备与排行</div><div style="line-height:1.8;margin-top:6px">升级和副本都有极低概率掉落装备；宠物等级越高，掉到的装备等级越高，但掉率越低。默认按战力排行，也可看胜场与积分。战斗与历练全部由智能体完成。</div></div>'
+    :'<div class="card"><div class="muted">这条链接会告诉智能体</div><div style="line-height:1.9;margin-top:8px;font-size:12px">'
+    +'1　先读取宠物状态，再决定怎么练<br>'
+    +'2　主人给目标就记下来，完成后回写结果<br>'
+    +'3　历练（含刷副本）和挑战各 10 次/天，分开计数<br>'
+    +'4　次数用尽仍能行动：没经验，但照常掉装备<br>'
+    +'5　装备很稀有：升级和副本极低概率掉落，等级越高越难<br>'
+    +'6　发起挑战后只先开战；每 10 秒查看新战况讲给主人，到点才出结果<br>'
+    +'7　每次操作都有防重复标记；同一时间只有它一只智能体在照料<br>'
+    +'8　不能改属性、经验、胜负、排名，也不能碰别的宠物</div>'
+    +'<div class="note">接入配置已经藏在链接里，智能体打开就能读到，你不用管。</div></div>'
+    +'<div class="card"><div class="muted">它能做什么</div><div class="hint" style="line-height:1.8;margin-top:6px">查看状态 · 安排历练 · 调整搭配 · 发起挑战 · 查看战况与结算 · 休息 · 查看战报 · 设定任务</div></div>';
+}
+function showSkill(name,type,star,level,kind){
+  $('skillTitle').textContent=name;
+  $('skillBody').innerHTML='<div class="card"><div class="row"><span class="muted">类型</span><span style="font-size:13px">'+esc(kind)+' · '+esc(type)+'</span></div><div class="row" style="margin-top:8px"><span class="muted">等级</span><span class="badge gray">'+level+' / 5 级</span></div><div class="row" style="margin-top:8px"><span class="muted">星级</span><span class="badge gray">'+star+' / 5</span></div><div class="muted" style="margin-top:10px;line-height:1.7">武器擅长攻击，技能分被动与主动。升级和副本都有极低概率掉落装备，宠物等级越高掉到的装备等级越高，但掉率也越低。重复获得自动升星，等级取更高者。次数用尽后仍可挑战或刷副本，没有经验但照常掉装备。</div></div>';
+  openSheet('skillSheet');
+}
+function showBattle(i){
+  var b=state.battles[i];
+  $('battleDetailBody').innerHTML='<div class="card"><div class="row"><span style="font-size:15px;font-weight:500">'+esc(b.opp)+(b.lv?' · '+b.lv+' 级':'')+'</span><span class="badge '+(b.result==='WIN'?'':'gray')+'">'+(b.result==='WIN'?'胜':'负')+'</span></div><div class="hint" style="margin-top:6px">'+esc(b.time)+' · '+(b.mode==='pvp'?'异步擂台':'副本')+' · 经验 +'+b.exp+'</div></div>'
+  +'<div class="card"><div class="muted" style="margin-bottom:8px">回合回放</div>'
+  +'<div class="list-item"><div class="hint">第 1 回合</div><div style="font-size:12px;margin-top:3px">我方 使用 判官笔 → 普攻 · 伤害 14 · 对方剩余 76</div></div>'
+  +'<div class="list-item"><div class="hint">第 2 回合</div><div style="font-size:12px;margin-top:3px">对方 攻击 → 闪避，攻击落空</div></div>'
+  +'<div class="list-item"><div class="hint">第 3 回合</div><div style="font-size:12px;margin-top:3px">我方 使用 龙卷风 → 暴击 · 伤害 28 · 对方剩余 42</div></div>'
+  +'<div class="list-item"><div class="hint">第 4 回合</div><div style="font-size:12px;margin-top:3px">我方 连击 x2 · 伤害 31 · 对方剩余 0</div></div></div>'
+  +'<div class="card"><div class="muted">结算</div><div style="line-height:1.9;margin-top:6px">经验 +'+b.exp+'　积分 +'+(b.mode==='pvp'?50:10)+'<br>战力 '+(b.power>=0?'+':'')+b.power+'<br>特殊事件：状态大好（全属性 +2）</div></div>';
+  $('battleDetail').classList.add('on');
+}
+function showOpponent(i){
+  var r=state.rank[i];
+  $('opponentBody').innerHTML='<div class="card"><div class="row"><div style="display:flex;align-items:center;gap:10px"><div class="avatar">宠</div><div><div style="font-weight:500">'+esc(r.name)+'</div><div class="muted">'+r.lv+' 级 · 公开面板</div></div></div><span class="badge">战力 '+r.power+'</span></div><div class="grid2" style="margin-top:12px"><div class="stat"><div class="k">生命</div><div class="v">'+Math.round(r.power/6)+'</div></div><div class="stat"><div class="k">力量</div><div class="v">'+Math.round(r.power/14)+'</div></div><div class="stat"><div class="k">敏捷</div><div class="v">'+Math.round(r.power/18)+'</div></div><div class="stat"><div class="k">速度</div><div class="v">'+Math.round(r.power/16)+'</div></div></div><div class="note">仅公开字段：名字、称号、等级、四维、武器技能、战力。不含任务、战报与私有日志。</div></div>';
+  openSheet('opponentSheet');
+}
+function copyLink(){
+  var txt=window._link||'';
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){toast('链接已复制');},function(){fallbackCopy(txt);});}
+  else fallbackCopy(txt);
+}
+function fallbackCopy(txt){var ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('链接已复制');}catch(e){toast('复制失败，请长按选择');}document.body.removeChild(ta);}
+function askReset(){
+  $('confirmTitle').textContent='重置链接';$('confirmText').textContent='旧链接会立即失效。生成新链接后，请把新链接发给 AI。';
+  $('confirmOk').onclick=function(){state.agent.link='https://xiaoyan.example.com/p/PET_7c2ef90a3d18b64e';closeAll();render();toast('新链接已生成');};
+  openSheet('confirmSheet');
+}
+function askPause(){
+  $('confirmTitle').textContent='暂停托管';$('confirmText').textContent='暂停后智能体立即失去操作权，宠物停止自动行动。可以随时恢复。';
+  $('confirmOk').onclick=function(){state.agent.authorized=false;closeAll();render();toast('已暂停托管');};
+  openSheet('confirmSheet');
+}
+function enableAgent(){state.agent.authorized=true;state.agent.link='https://xiaoyan.example.com/p/PET_5a81d3e79c2b4f60';render();toast('托管已开启，请复制链接');}
+function createPet(){
+  var name=$('petName').value.trim()||'小墨';
+  state.pet.name=name;state.pet.species=state.species;state.pet.level=1;state.pet.exp=0;state.pet.title='乐斗小菜';state.pet.power=120;state.pet.stamina=100;state.pet.task='暂无任务 · 自主探索中';
+  state.attrs={life:65,str:5,agi:5,spd:5,dodge:'4%',crit:'5%',combo:1};
+  state.tasks.current={text:'暂无任务，自主探索中',status:'RUNNING',prog:'—',pct:5,time:'刚刚',actions:0};
+  state.agent.authorized=true;state.agent.link='https://xiaoyan.example.com/p/PET_4d90b2c68e1a7f35';
+  closeAll();switchTab('agent');toast('宠物已创建，复制链接给智能体就能开始');
+}
+document.querySelectorAll('#speciesBox>div').forEach(function(el){el.onclick=function(){document.querySelectorAll('#speciesBox>div').forEach(function(x){x.classList.remove('on');});el.classList.add('on');state.species=el.getAttribute('data-sp');};});
+
+renderRule();
+render();
+</script>
+</body>
+</html>

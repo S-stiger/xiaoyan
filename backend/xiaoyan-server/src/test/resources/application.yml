@@ -15,7 +15,7 @@ spring:
       mode: always
       # 多个测试上下文共用同一个内存库；V2 的 ALTER 重复执行会报列已存在，忽略后表结构已由首次执行建好
       continue-on-error: true
-      schema-locations: classpath:db/migration/V1__init_schema.sql,classpath:db/migration/V2__add_user_name.sql
+      schema-locations: classpath:db/migration/V1__init_schema.sql,classpath:db/migration/V2__add_user_name.sql,classpath:db/migration/V3__pet_battle_schema.sql,classpath:db/migration/V4__pet_daily_quest.sql,classpath:db/migration/V5__pet_gear_level.sql,classpath:db/migration/V6__pet_battle_pacing.sql
   mail:
     host:
   jackson:
@@ -36,6 +36,12 @@ app:
 
 slot:
   config-cache-ttl-seconds: 300
+
+xiaoyan:
+  pet:
+    link-secret: test-pet-link-secret-32bytes-longer!
+    battle-duration-seconds: 0
+    battle-poll-seconds: 1
 
 logging:
   level:

@@ -5,6 +5,8 @@ export interface SlotGameContext {
   api: unknown;
   goBack: () => void;
   openAdmin?: () => void;
+  openPoints?: () => void;
+  openLeaderboard?: () => void;
   isAdmin?: () => boolean;
 }
 export interface SlotGameController {
