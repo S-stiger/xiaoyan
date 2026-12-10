@@ -1,0 +1,9 @@
+# Android Studio / Gradle 本地产物
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/

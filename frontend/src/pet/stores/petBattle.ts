@@ -108,6 +108,12 @@ export async function createPet(name: string, species: string): Promise<void> {
   await switchPetTab('agent');
 }
 
+/** 主人可一键断开当前智能体连接、强制其从零重连，链接不变。 */
+export async function freeAgentLease(): Promise<void> {
+  petBattle.connection = await petApi.freeLease();
+  await refreshPetTab('agent');
+}
+
 export async function pauseAgent(): Promise<void> {
   petBattle.connection = await petApi.pause();
   await refreshPetTab('agent');

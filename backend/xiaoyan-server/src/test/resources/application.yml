@@ -15,7 +15,7 @@ spring:
       mode: always
       # 多个测试上下文共用同一个内存库；V2 的 ALTER 重复执行会报列已存在，忽略后表结构已由首次执行建好
       continue-on-error: true
-      schema-locations: classpath:db/migration/V1__init_schema.sql,classpath:db/migration/V2__add_user_name.sql,classpath:db/migration/V3__pet_battle_schema.sql,classpath:db/migration/V4__pet_daily_quest.sql,classpath:db/migration/V5__pet_gear_level.sql,classpath:db/migration/V6__pet_battle_pacing.sql
+      schema-locations: classpath:db/migration/V1__init_schema.sql,classpath:db/migration/V2__add_user_name.sql,classpath:db/migration/V3__pet_battle_schema.sql,classpath:db/migration/V4__pet_daily_quest.sql,classpath:db/migration/V5__pet_gear_level.sql,classpath:db/migration/V6__pet_battle_pacing.sql,classpath:db/migration/V7__slot_agent.sql
   mail:
     host:
   jackson:
@@ -42,6 +42,22 @@ xiaoyan:
     link-secret: test-pet-link-secret-32bytes-longer!
     battle-duration-seconds: 0
     battle-poll-seconds: 1
+  slot:
+    link-secret: test-slot-link-secret-32bytes-longer!
+  monitor:
+    emails: monitor@test.local,MONITOR2@test.local
+    max-frame-bytes: 204800
+    max-fps: 30
+    max-viewers: 5
+    ticket-ttl-seconds: 60
+    media-token-ttl-seconds: 1800
+    media-auth-secret: test-media-secret
+    offline-seconds: 10
+    sources:
+      - id: cam1
+        name: 测试摄像头
+        type: rtsp
+        url: rtsp://127.0.0.1/live
 
 logging:
   level:

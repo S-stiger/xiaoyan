@@ -44,6 +44,7 @@ public class PetService {
     private final PetWritableMapper.Ranking ranking;
     private final PetWritableMapper.Events events;
     private final AgentLinkService links;
+    private final com.xiaoyan.feature.pet.mcp.McpSessionStore sessions;
     private final DailyQuestService dailyQuests;
     private final int battleDurationSeconds;
     private final int battlePollSeconds;
@@ -59,6 +60,7 @@ public class PetService {
                       PetWritableMapper.Ranking ranking,
                       PetWritableMapper.Events events,
                       AgentLinkService links,
+                      com.xiaoyan.feature.pet.mcp.McpSessionStore sessions,
                       DailyQuestService dailyQuests,
                       @Value("${xiaoyan.pet.battle-duration-seconds:45}") int battleDurationSeconds,
                       @Value("${xiaoyan.pet.battle-poll-seconds:10}") int battlePollSeconds) {
@@ -74,6 +76,7 @@ public class PetService {
         this.ranking = ranking;
         this.events = events;
         this.links = links;
+        this.sessions = sessions;
         this.dailyQuests = dailyQuests;
         this.battleDurationSeconds = Math.max(0, battleDurationSeconds);
         this.battlePollSeconds = Math.max(1, battlePollSeconds);
@@ -458,6 +461,11 @@ public class PetService {
         m.put("createdAt", key == null ? null : key.getCreatedAt());
         m.put("lastUsedAt", key == null ? null : key.getLastUsedAt());
         m.put("aiStatus", aiStatus(petId));
+        // 租约占用：旧连接未断开时会挡住新连接，主人需要能看到并可一键解除。
+        boolean occupied = key != null && key.getLeaseUntil() != null
+                && key.getLeaseUntil().isAfter(LocalDateTime.now()) && key.getLeaseOwner() != null;
+        m.put("occupied", occupied);
+        m.put("occupiedUntil", occupied ? key.getLeaseUntil() : null);
         return m;
     }
 
@@ -868,6 +876,19 @@ public class PetService {
         out.put("status", status);
         out.put("updatedAt", LocalDateTime.now());
         return out;
+    }
+
+    /** 主人一键断开智能体连接：清租约并作废当前会话，智能体下次调用自动重连，链接不变。 */
+    @Transactional
+    public void freeLease(Long ownerId) {
+        Long petId = petIdOf(ownerId);
+        if (petId == null) return;
+        PetAgentKey key = agentKeys.activeByPet(petId);
+        if (key == null) return;
+        agentKeys.releaseLease(key.getId());
+        // 只关掉占着租约的旧会话；已经建好但抢不到租约的新会话要保留，解除后立刻接管。
+        if (key.getLeaseOwner() != null) sessions.close(key.getLeaseOwner());
+        event(petId, "free_lease", "主人解除智能体占用", null);
     }
 
     @Transactional

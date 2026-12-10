@@ -27,6 +27,7 @@ onMounted(() => {
     openAdmin: () => go('admin'),
     openPoints: () => go('points'),
     openLeaderboard: () => go('leaderboard'),
+    openAgent: () => go('slotAgent'),
     isAdmin: () => auth.role === 'ADMIN',
   });
 });
@@ -61,7 +62,10 @@ onBeforeUnmount(() => controller?.destroy());
       <!-- 积分 -->
       <div class="points-row">
         <div class="points-main"><span class="points-label">积分</span><span class="points-num" id="pointsNum">20</span></div>
-        <button class="relief-btn" id="reliefBtn" style="display:none">领取救济金 +500</button>
+        <div class="points-actions">
+          <button class="relief-btn" id="reliefBtn" style="display:none">领取救济金 +500</button>
+          <button class="relief-btn agent-entry" id="agentBtn">AI 托管</button>
+        </div>
       </div>
 
       <!-- 灯盘 -->

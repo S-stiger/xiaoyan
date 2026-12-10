@@ -34,7 +34,10 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/api/**")
-                .excludePathPatterns("/api/health", "/api/auth/code", "/api/auth/login", "/api/auth/check-email");
+                .excludePathPatterns("/api/health", "/api/auth/code", "/api/auth/login", "/api/auth/check-email",
+                        // 监控：设备侧连接即登记、SSE 用一次性票据、网关回调用共享密钥，各自鉴权
+                        "/api/monitor/publish", "/api/monitor/audio/upload", "/api/monitor/audio/poll",
+                        "/api/monitor/stream/**", "/api/monitor/media-auth");
     }
 
     /**

@@ -121,10 +121,19 @@ class PetBattleTest {
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(html.contains("托管教练"));
         assertTrue(html.contains("id=\"mcp-config-json\""));
+        assertTrue(html.contains("主人必读"), "落地页必须提示入口要求");
+        assertTrue(html.contains("doubao.com/work"));
+        assertTrue(html.contains("哪些 AI 能用这条链接"), "落地页必须有全终端对照表");
+        assertTrue(html.contains("Operit AI"), "落地页要覆盖手机 Agent");
+        assertTrue(html.contains("Kimi Work"));
+        assertTrue(html.contains("copyBtn"), "落地页必须有一键复制开场白");
 
         String txt = mockMvc.perform(get("/p/" + token).param("format", "txt"))
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(txt.contains("不允许修改属性"));
+        assertTrue(txt.contains("能调用工具 / MCP"), "纯文本页要说明必须用能调用工具的 AI");
+        assertTrue(txt.contains("纯聊天窗口"), "纯文本页要提示纯聊天连不上");
+        assertTrue(txt.contains("Operit AI"), "纯文本页要覆盖手机 Agent");
 
         String cfg = mockMvc.perform(get("/p/" + token).param("format", "json"))
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
@@ -132,6 +141,41 @@ class PetBattleTest {
         assertTrue(root.path("mcpServers").has("xiaoyan-pet-battle"));
         assertTrue(root.path("mcpServers").path("xiaoyan-pet-battle").path("headers")
                 .path("Authorization").asText().contains(token));
+        String mcpUrl = root.path("mcpServers").path("xiaoyan-pet-battle").path("url").asText();
+        assertTrue(mcpUrl.startsWith("http://localhost") || mcpUrl.startsWith("https://localhost"),
+                "无代理头时用容器 scheme/host：" + mcpUrl);
+        assertTrue(mcpUrl.contains("/mcp/pet-battle/sse?token=" + token),
+                "握手 URL 必须带 token 参数，兼容不传 header 的 MCP 客户端：" + mcpUrl);
+
+        // 反向代理场景：转发头必须覆盖容器的内网 http，否则给公网 AI 的是连不上的 http 地址
+        String proxied = mockMvc.perform(get("/p/" + token).param("format", "json")
+                        .header("X-Forwarded-Proto", "https, http")
+                        .header("X-Forwarded-Host", "pet.example.com"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String proxiedUrl = json.readTree(proxied).path("mcpServers").path("xiaoyan-pet-battle").path("url").asText();
+        assertEquals("https://pet.example.com/mcp/pet-battle/sse?token=" + token, proxiedUrl,
+                "反代下必须用转发头的 https 公网地址，且带 token 兜底");
+
+        // 复现真实 nginx：只传 X-Forwarded-Proto=https + Host=域名，不传 X-Forwarded-Host/Port，
+        // 容器监听 8080。此时绝不能拼出 https://域名:8080（公网不通），必须按 scheme 用默认 443。
+        String nginxStyle = mockMvc.perform(get("/p/" + token).param("format", "json")
+                        .header("X-Forwarded-Proto", "https")
+                        .header("Host", "xiaoyan.online"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String nginxUrl = json.readTree(nginxStyle).path("mcpServers").path("xiaoyan-pet-battle").path("url").asText();
+        assertTrue(nginxUrl.startsWith("https://xiaoyan.online/mcp/pet-battle/sse"),
+                "nginx 只传 scheme 时不能拼容器 8080 端口：" + nginxUrl);
+        assertFalse(nginxUrl.contains(":8080"), "公网地址绝不能带内网 8080 端口：" + nginxUrl);
+
+        // 显式 X-Forwarded-Port 优先（非标准端口场景）
+        String customPort = mockMvc.perform(get("/p/" + token).param("format", "json")
+                        .header("X-Forwarded-Proto", "https")
+                        .header("X-Forwarded-Host", "xiaoyan.online")
+                        .header("X-Forwarded-Port", "8443"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String customPortUrl = json.readTree(customPort).path("mcpServers").path("xiaoyan-pet-battle").path("url").asText();
+        assertEquals("https://xiaoyan.online:8443/mcp/pet-battle/sse?token=" + token, customPortUrl,
+                "显式 X-Forwarded-Port 必须用上");
 
         // 暂停后链接立即失效
         call("/api/pet/agent/connection/pause", "POST", null, userToken);
@@ -239,7 +283,7 @@ class PetBattleTest {
     }
 
     @Test
-    void mcpRejectsSecondSession() throws Exception {
+    void mcpAllowSecondSessionOfSameAgent() throws Exception {
         createPet();
         String token = linkToken();
         Long petId = pets.petIdOf(9101L);
@@ -247,9 +291,9 @@ class PetBattleTest {
         String sid2 = sessions.create(petId, links.hash(token));
 
         rpc(sid1, token, "tools/call", "{\"name\":\"get_state\",\"arguments\":{}}");
-        JsonNode conflict = rpc(sid2, token, "tools/call", "{\"name\":\"get_state\",\"arguments\":{}}");
-        assertEquals(-32001, conflict.path("error").path("code").asInt(), conflict.toString());
-        assertEquals(40902, conflict.path("error").path("data").path("code").asInt());
+        // 同一智能体重连（第二个会话）不应被自己旧会话的租约挡住。
+        JsonNode takeover = rpc(sid2, token, "tools/call", "{\"name\":\"get_state\",\"arguments\":{}}");
+        assertEquals(0, takeover.path("error").size(), "同凭证新会话应直接接管：" + takeover);
     }
 
     @Test
@@ -356,6 +400,10 @@ class PetBattleTest {
     void rulesAgentVersionMatchesLinkText() throws Exception {
         JsonNode rule = call("/api/pet/rule?type=agent", "GET", null, userToken);
         assertTrue(rule.path("text").asText().contains("不允许操作其他宠物"));
+        assertTrue(rule.path("text").asText().contains("确认你在能连接服务器的环境"), "规则含环境自检");
+        assertTrue(rule.path("text").asText().contains("工作模式"));
+        assertTrue(rule.path("text").asText().contains("Operit AI"), "规则要覆盖手机 Agent");
+        assertTrue(rule.path("text").asText().contains("纯聊天窗口"), "规则要区分纯聊天环境");
         JsonNode owner = call("/api/pet/rule", "GET", null, userToken);
         assertTrue(owner.path("text").asText().contains("四维"));
         assertFalse(owner.path("text").asText().contains("challenge"), "主人规则不能出现工具名");
@@ -469,6 +517,120 @@ class PetBattleTest {
         } finally {
             org.springframework.test.util.ReflectionTestUtils.setField(pets, "battleDurationSeconds", 0);
         }
+    }
+
+    @Test
+    void sseEndpointServesEndpointEvent() throws Exception {
+        createPet();
+        String token = linkToken();
+        MvcResult r = mockMvc.perform(get("/mcp/pet-battle/sse")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertTrue(r.getRequest().isAsyncStarted(), "SSE 应启动异步");
+        String body = r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(body.contains("endpoint"), "应下发 endpoint 事件：" + body);
+        assertTrue(body.contains("/mcp/pet-battle/messages"), "endpoint 应指向 messages：" + body);
+    }
+
+    @Test
+    void sseWithQueryTokenServesEndpointEvent() throws Exception {
+        createPet();
+        String token = linkToken();
+        // 很多 MCP 客户端握手 GET /sse 时不带 Authorization 头，只带 ?token=
+        MvcResult r = mockMvc.perform(get("/mcp/pet-battle/sse").param("token", token))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertTrue(r.getRequest().isAsyncStarted(), "SSE 应启动异步");
+        String body = r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(body.contains("endpoint"), "应下发 endpoint 事件：" + body);
+        assertTrue(body.contains("/mcp/pet-battle/messages"), "endpoint 应指向 messages：" + body);
+        assertTrue(body.contains("token=" + token), "endpoint 的 messages 地址要带 token 兜底：" + body);
+    }
+
+    @Test
+    void sseWithoutTokenIsAuthErrorNot500() throws Exception {
+        MvcResult r = mockMvc.perform(get("/mcp/pet-battle/sse")).andReturn();
+        int status = r.getResponse().getStatus();
+        assertNotEquals(404, status, "缺凭证是鉴权问题，不是路由 404");
+        assertEquals(401, status, "鉴权失败必须是 401，不能伪装成 500 服务异常：" + status);
+        assertTrue(r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)
+                .contains("凭证"), "要明确告诉客户端是凭证问题");
+    }
+
+    @Test
+    void sseAuthErrorWithEventStreamAcceptIsNot500() throws Exception {
+        // 精确复现线上 node 客户端：Accept 只收 text/event-stream（SSE 握手真实头）。
+        // 若异常处理器返回 JSON 对象让 Spring 走内容协商，会因 Accept 不匹配 converter
+        // 而升级成 500 空响应；必须直接写 JSON，客户端才能拿到 401 + 中文原因。
+        MvcResult r = mockMvc.perform(get("/mcp/pet-battle/sse")
+                        .header("Accept", "text/event-stream"))
+                .andReturn();
+        int status = r.getResponse().getStatus();
+        assertEquals(401, status, "SSE 客户端的鉴权失败也必须是 401，不能是 500 空响应：" + status);
+        String body = r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(body.contains("凭证"), "响应体必须带中文原因，不能为空：" + body);
+        assertTrue(body.contains("40001"), "响应体必须带业务码 40001：" + body);
+    }
+
+    @Test
+    void messagesWithQueryTokenWorks() throws Exception {
+        createPet();
+        String token = linkToken();
+        // 先建立会话拿 sid
+        MvcResult sse = mockMvc.perform(get("/mcp/pet-battle/sse").param("token", token)).andReturn();
+        String body = sse.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        int idx = body.indexOf("sessionId=");
+        assertTrue(idx >= 0, "应有 sessionId：" + body);
+        String sid = body.substring(idx + "sessionId=".length()).split("&")[0].split("\\s")[0].trim();
+
+        // POST messages 只带 ?token=，不带 Authorization 头，也要能正常初始化
+        String rpcBody = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}";
+        MvcResult r = mockMvc.perform(post("/mcp/pet-battle/messages")
+                        .param("sessionId", sid)
+                        .param("token", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(rpcBody))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode out = json.readTree(r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(0, out.path("error").size(), out.toString());
+        assertTrue(out.path("result").has("protocolVersion"));
+    }
+
+    @Test
+    void ownerCanDisconnectAgentWithoutChangingLink() throws Exception {
+        createPet();
+        String token = linkToken();
+        Long petId = pets.petIdOf(9101L);
+        // 模拟旧 AI 连接未断开：租约被旧会话占着
+        jdbc.update("update pet_agent_key set lease_owner=?, lease_until=? where pet_id=?",
+                "stale-session", java.sql.Timestamp.valueOf(LocalDateTime.now().plusMinutes(5)), petId);
+
+        MvcResult sse = mockMvc.perform(get("/mcp/pet-battle/sse").param("token", token)).andReturn();
+        String body = sse.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        int idx = body.indexOf("sessionId=");
+        assertTrue(idx >= 0, body);
+        String sid = body.substring(idx + "sessionId=".length()).split("&")[0].split("\\s")[0].trim();
+        // 旧会话租约不再挡住新会话：同凭证直接接管。
+        JsonNode takeover = rpc(sid, token, "tools/list", "{}");
+        assertEquals(0, takeover.path("error").size(), "同凭证新会话应直接接管：" + takeover);
+
+        JsonNode before = call("/api/pet/agent/connection", "GET", null, userToken);
+        assertTrue(before.path("occupied").asBoolean(), "主人应能看到智能体活跃标记");
+        String linkBefore = before.path("link").asText();
+
+        JsonNode after = call("/api/pet/agent/connection/free", "POST", "{}", userToken);
+        assertFalse(after.path("occupied").asBoolean(), "断开后不应再显示活跃标记");
+        assertEquals(linkBefore, after.path("link").asText(), "断开连接不换链接");
+
+        // 断开会关闭旧会话，智能体应建新 SSE 连接自动重连。
+        MvcResult sse2 = mockMvc.perform(get("/mcp/pet-battle/sse").param("token", token)).andReturn();
+        String body2 = sse2.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        int idx2 = body2.indexOf("sessionId=");
+        assertTrue(idx2 >= 0, body2);
+        String newSid = body2.substring(idx2 + "sessionId=".length()).split("&")[0].split("\\s")[0].trim();
+        JsonNode ok = rpc(newSid, token, "tools/list", "{}");
+        assertEquals(0, ok.path("error").size(), "断开后新连接可立即重连：" + ok);
     }
 
     private JsonNode callData(String sid, String token, String name, String arguments) throws Exception {

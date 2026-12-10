@@ -97,6 +97,8 @@ export interface ConnectionInfo {
   createdAt?: string;
   lastUsedAt?: string;
   aiStatus?: string;
+  occupied?: boolean;
+  occupiedUntil?: string | null;
 }
 
 export interface RankRow {
@@ -147,6 +149,7 @@ export const petApi = {
     method: 'POST',
     body: { name, species },
   }),
+  freeLease: () => api<ConnectionInfo>('/pet/agent/connection/free', { method: 'POST', body: {} }),
   pause: () => api<ConnectionInfo>('/pet/agent/connection/pause', { method: 'POST', body: {} }),
   reset: () => api<ConnectionInfo>('/pet/agent/connection/reset', { method: 'POST', body: {} }),
   enable: () => api<ConnectionInfo>('/pet/agent/connection/enable', { method: 'POST', body: {} }),

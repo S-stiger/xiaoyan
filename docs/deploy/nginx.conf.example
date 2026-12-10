@@ -1,0 +1,126 @@
+# 小严 · 生产 nginx 配置（含宠物托管 MCP / SSE、监控画面 SSE/HLS）
+# 部署位置示例：/data/xiaoyan/nginx/conf/nginx.conf
+#
+# 关键点（这几处错了，托管通道就会连不上 / 500 / 挂住断开）：
+#   1. 必须传 X-Forwarded-Proto / X-Forwarded-Host / X-Forwarded-Port，
+#      否则后端会把公网地址拼成 http://内网:8080 或 https://域名:8080。
+#   2. SSE 是长连接流式响应：必须 proxy_buffering off + 长 proxy_read_timeout。
+#      原来的 Connection "upgrade" 是给 WebSocket 的，对 SSE 有害，必须去掉。
+#   3. 最稳的做法：后端环境变量 XIAOYAN_PUBLIC_BASE_URL=https://xiaoyan.online，
+#      地址不经转发头推导，上面的头只是双保险。
+
+user  nobody;
+worker_processes  1;
+
+error_log  /data/xiaoyan/nginx/logs/error.log;
+pid        /data/xiaoyan/nginx/logs/nginx.pid;
+
+events {
+    worker_connections  1024;
+}
+
+http {
+    include       mime.types;
+    default_type  application/octet-stream;
+
+    access_log  /data/xiaoyan/nginx/logs/access.log;
+    sendfile        on;
+    keepalive_timeout  65;
+
+    server {
+        listen 443 ssl;
+        server_name xiaoyan.online;
+
+        ssl_certificate     /data/xiaoyan/nginx/ssl/www.xiaoyan.online.pem;
+        ssl_certificate_key /data/xiaoyan/nginx/ssl/www.xiaoyan.online.key;
+        ssl_protocols       TLSv1.2 TLSv1.3;
+        ssl_ciphers         HIGH:!aNULL:!MD5;
+        ssl_session_cache   shared:SSL:10m;
+        ssl_session_timeout 10m;
+
+        # ---- MCP 托管通道（SSE）单独配置，优先级高于 location / ----
+        location /mcp/ {
+            proxy_pass http://127.0.0.1:8080;
+            proxy_http_version 1.1;
+
+            # 关键：转发头告诉后端真实公网协议/域名/端口
+            proxy_set_header Host              $host;
+            proxy_set_header X-Real-IP         $remote_addr;
+            proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;   # https
+            proxy_set_header X-Forwarded-Host  $host;     # xiaoyan.online，不带端口
+            proxy_set_header X-Forwarded-Port  443;        # 公网端口，不是容器 8080
+
+            # 关键：SSE 长连接 —— 关缓冲、不缓存、不压缩、长超时
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_cache off;
+            gzip off;
+            proxy_http_version 1.1;
+            proxy_connect_timeout 10s;
+            proxy_read_timeout    3600s;   # 原 60s 会把 SSE 掐断
+            proxy_send_timeout    3600s;
+        }
+
+        # ---- 监控画面：自研端 SSE 长连接（独立 location，优先级高于下面 /api/monitor/）----
+        location /api/monitor/stream/ {
+            proxy_pass http://127.0.0.1:8080;
+            proxy_http_version 1.1;
+
+            proxy_set_header Host              $host;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Host  $host;
+            proxy_set_header X-Forwarded-Port  443;
+            proxy_set_header Connection "";
+            proxy_buffering off;        # 关键：不关缓冲会把视频帧攒着不发
+            proxy_cache off;
+            gzip off;
+            proxy_connect_timeout 10s;
+            proxy_read_timeout    3600s;
+            proxy_send_timeout    3600s;
+        }
+
+        # ---- 监控接口 + 旧手机推画面/语音（允许 200KB 以内的帧）----
+        location /api/monitor/ {
+            proxy_pass http://127.0.0.1:8080;
+            proxy_http_version 1.1;
+            proxy_set_header Host              $host;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Host  $host;
+            client_max_body_size 1m;
+        }
+
+        # ---- 监控摄像头：MediaMTX 的 HLS 输出 ----
+        location /monitor/hls/ {
+            proxy_pass http://127.0.0.1:8888/;
+            proxy_buffering off;
+            proxy_set_header Host $host;
+        }
+
+        # ---- 前端页面 + 普通接口 + 落地页 /p/ ----
+        location / {
+            proxy_pass http://127.0.0.1:8080;
+            proxy_http_version 1.1;
+
+            proxy_set_header Host              $host;
+            proxy_set_header X-Real-IP         $remote_addr;
+            proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Host  $host;
+            proxy_set_header X-Forwarded-Port  443;
+
+            # 注意：原配置这里的 Connection "upgrade" / Upgrade 是 WebSocket 用法，
+            # 对普通 HTTP 和 SSE 有害，已删除。若将来确认要支持 WebSocket 再单独加。
+            proxy_connect_timeout 10s;
+            proxy_read_timeout    60s;
+            proxy_send_timeout    60s;
+        }
+    }
+
+    # http 跳 https（可选，建议保留）
+    server {
+        listen 80;
+        server_name xiaoyan.online;
+        return 301 https://$host$request_uri;
+    }
+}

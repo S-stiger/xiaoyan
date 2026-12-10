@@ -42,40 +42,52 @@ public class McpSseController {
     }
 
     @GetMapping(path = "/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter sse(@RequestHeader(value = "Authorization", required = false) String auth) {
-        PetAgentKey key = guard.authenticate(auth);
+    public SseEmitter sse(@RequestHeader(value = "Authorization", required = false) String auth,
+                          @RequestParam(value = "token", required = false) String token) {
+        PetAgentKey key = guard.authenticate(credential(auth, token));
         SseEmitter emitter = new SseEmitter(30 * 60 * 1000L);
         String sid = sessions.create(key.getPetId(), key.getTokenHash());
         EMITTERS.put(sid, emitter);
         emitter.onCompletion(() -> {
             EMITTERS.remove(sid);
-            McpSessionStore.Session s = sessions.get(sid);
-            if (s != null) {
-                PetAgentKey k = keys.byHash(s.tokenHash);
-                guard.releaseLease(k);
-            }
+            releaseIfOwner(sid);
             sessions.close(sid);
         });
         emitter.onTimeout(() -> {
             EMITTERS.remove(sid);
+            releaseIfOwner(sid);
             sessions.close(sid);
         });
         try {
-            emitter.send(SseEmitter.event().name("endpoint")
-                    .data("/mcp/pet-battle/messages?sessionId=" + sid));
+            // messages 地址同样带 token：用 query 握手的客户端调用时多半也不带 header，
+            // 这条兜底链必须贯通到 JSON-RPC 请求，否则后续 tools/list 会鉴权失败。
+            String plain = plainToken(auth, token);
+            String messagesUrl = "/mcp/pet-battle/messages?sessionId=" + sid
+                    + (plain == null ? "" : "&token=" + urlEncode(plain));
+            emitter.send(SseEmitter.event().name("endpoint").data(messagesUrl));
         } catch (IOException e) {
             EMITTERS.remove(sid);
+            releaseIfOwner(sid);
             sessions.close(sid);
         }
         return emitter;
+    }
+
+    /** 只释放仍属于本会话的租约：旧 SSE 断开时不能误清新会话刚抢到的租约。 */
+    private void releaseIfOwner(String sid) {
+        McpSessionStore.Session s = sessions.get(sid);
+        if (s == null) return;
+        PetAgentKey k = keys.byHash(s.tokenHash);
+        if (k != null && sid.equals(k.getLeaseOwner())) guard.releaseLease(k);
     }
 
     @PostMapping(path = "/messages")
     public ResponseEntity<Map<String, Object>> messages(
             @RequestParam("sessionId") String sid,
             @RequestHeader(value = "Authorization", required = false) String auth,
+            @RequestParam(value = "token", required = false) String token,
             @RequestBody JsonNode body) {
-        PetAgentKey key = guard.authenticate(auth);
+        PetAgentKey key = guard.authenticate(credential(auth, token));
         McpSessionStore.Session session = sessions.get(sid);
         if (session == null || !session.tokenHash.equals(key.getTokenHash())) {
             return accepted();
@@ -212,6 +224,36 @@ public class McpSseController {
             return sb.toString();
         } catch (Exception e) {
             return UUID.randomUUID().toString();
+        }
+    }
+
+    /**
+     * 凭证归一化：优先 Authorization 头；没有时用握手 URL 上的 ?token= 明文参数补齐。
+     * 许多 MCP 客户端（EventSource、部分 Agent 工具）在 GET /sse 握手时不会带自定义
+     * header，只靠 header 会鉴权失败并误报成服务端 500。query token 是等价兜底。
+     */
+    private static String credential(String auth, String token) {
+        if (auth != null && !auth.trim().isEmpty()) return auth;
+        if (token != null && !token.trim().isEmpty()) {
+            return token.startsWith("Bearer ") ? token : "Bearer " + token.trim();
+        }
+        return auth; // 交给 guard 统一抛 INVALID_CREDENTIAL
+    }
+
+    /** 提取明文 token（去掉 Bearer 前缀），用于拼进 endpoint 的 messages URL。 */
+    private static String plainToken(String auth, String token) {
+        String raw = (auth != null && !auth.trim().isEmpty()) ? auth : token;
+        if (raw == null || raw.trim().isEmpty()) return null;
+        String t = raw.trim();
+        return t.startsWith("Bearer ") ? t.substring(7).trim() : t;
+    }
+
+    /** JDK8 兼容的 URL 编码。 */
+    private static String urlEncode(String s) {
+        try {
+            return java.net.URLEncoder.encode(s, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return s;
         }
     }
 

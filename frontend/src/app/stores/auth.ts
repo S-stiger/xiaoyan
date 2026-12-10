@@ -18,6 +18,8 @@ interface AuthState {
   name: string;
   role: string;
   loginOpen: boolean;
+  /** 是否有权查看监控画面，由独立接口决定，失败一律按无权处理 */
+  monitorAllowed: boolean;
 }
 
 export const auth = reactive<AuthState>({
@@ -27,6 +29,7 @@ export const auth = reactive<AuthState>({
   name: '',
   role: 'USER',
   loginOpen: false,
+  monitorAllowed: false,
 });
 
 let pendingAction: (() => void) | null = null;
@@ -44,6 +47,18 @@ function resetUser(): void {
   auth.email = '';
   auth.name = '';
   auth.role = 'USER';
+  auth.monitorAllowed = false;
+}
+
+/** 监控权限独立查询；失败保守置 false，绝不影响登录主流程。 */
+async function refreshMonitorAccess(): Promise<void> {
+  auth.monitorAllowed = false;
+  try {
+    const data = await api<{ allowed: boolean }>('/monitor/access');
+    auth.monitorAllowed = data.allowed === true;
+  } catch {
+    auth.monitorAllowed = false;
+  }
 }
 
 async function doInitAuth(): Promise<void> {
@@ -65,6 +80,7 @@ async function doInitAuth(): Promise<void> {
     auth.name = me.name ?? '';
     auth.role = me.role;
     auth.loggedIn = true;
+    await refreshMonitorAccess();
   } catch (e) {
     const transient = e instanceof ApiError && (e.code === -1 || e.code === -2);
     if (transient) {
@@ -73,6 +89,7 @@ async function doInitAuth(): Promise<void> {
       auth.name = cachedName();
       auth.role = cachedRole();
       auth.loggedIn = true;
+      await refreshMonitorAccess();
     } else {
       clearSession();
       resetUser();
@@ -133,6 +150,8 @@ export async function loginWithCode(email: string, code: string, name = ''): Pro
   auth.name = data.name ?? '';
   auth.role = data.role;
   auth.loggedIn = true;
+  // 先拿到监控权限再执行登录续接，避免刚登录就被监控页误判为无权
+  await refreshMonitorAccess();
   const next = pendingAction;
   auth.loginOpen = false;
   pendingAction = null;
@@ -145,6 +164,7 @@ export function logout(): void {
   auth.email = '';
   auth.name = '';
   auth.role = 'USER';
+  auth.monitorAllowed = false;
   auth.loginOpen = false;
   pendingAction = null;
 }

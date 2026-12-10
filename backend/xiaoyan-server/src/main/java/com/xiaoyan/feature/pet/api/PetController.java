@@ -86,6 +86,13 @@ public class PetController {
         return ApiResponse.ok(pets.connection(AuthContext.currentUserId()));
     }
 
+    /** 主人可一键断开当前智能体连接、强制其重连，链接不变。 */
+    @PostMapping("/agent/connection/free")
+    public ApiResponse<Map<String, Object>> freeLease() {
+        pets.freeLease(AuthContext.currentUserId());
+        return ApiResponse.ok(pets.connection(AuthContext.currentUserId()));
+    }
+
     @PostMapping("/agent/connection/reset")
     public ApiResponse<Map<String, Object>> reset() {
         return ApiResponse.ok(pets.reset(AuthContext.currentUserId()));

@@ -8,7 +8,7 @@ import { petApi, type SkillItem, type BattleRow, type RankRow } from '../api/pet
 const PetAvatar3D = defineAsyncComponent(() => import('../components/PetAvatar3D.vue'));
 import {
   petBattle, refreshPetTab, switchPetTab, setBattleMode, setRankType,
-  createPet, pauseAgent, resetAgent, enableAgent,
+  createPet, pauseAgent, resetAgent, enableAgent, freeAgentLease,
 } from '../stores/petBattle';
 import '../styles/pet.css';
 
@@ -353,9 +353,11 @@ function formatTime(value: string): string {
           </div>
           <div class="card">
             <div class="pet-sec-title">怎么用</div>
-            <div class="pet-step"><i>1</i><span>复制上面的链接</span></div>
-            <div class="pet-step"><i>2</i><span>发给 AI，说「按链接里的说明接管我的宠物」</span></div>
+            <div class="pet-mode-warn">必须用能调用工具 / MCP 的 AI，纯聊天窗口连不上服务器</div>
+            <div class="pet-step"><i>1</i><span>选一个能连的入口：<b>豆包「工作」</b>、千问办公 / Qwen Code、Kimi Work、Claude Code、Cursor、CodeBuddy、TRAE，或手机上的 Operit AI 等 Agent App</span></div>
+            <div class="pet-step"><i>2</i><span>复制上面的链接发给 AI，说「按链接里的说明接管我的宠物」</span></div>
             <div class="pet-step"><i>3</i><span>回来刷新这个页面，就能看到它的历练和战绩</span></div>
+            <div class="pet-note">纯聊天的元宝、DeepSeek 官方、文心一言、讯飞星火、豆包普通对话都连不上。手机想玩且计入服务器，用支持 MCP 的手机 Agent（如 Operit AI），或把 Kimi App 与 Kimi Work 配对。</div>
           </div>
           <div class="card">
             <div class="pet-sec-title">管理</div>
@@ -363,6 +365,7 @@ function formatTime(value: string): string {
               <button class="pet-btn ghost" type="button" @click="confirmBox('暂停托管', '暂停后智能体立即失去操作权，宠物停止自动行动。可以随时恢复。', () => pauseAgent())">暂停托管</button>
               <button class="pet-btn ghost" type="button" @click="confirmBox('重置链接', '旧链接会立即失效。生成新链接后，请把新链接发给 AI。', () => resetAgent())">重置链接</button>
             </div>
+            <button class="pet-btn ghost" type="button" @click="confirmBox('断开智能体连接', '让当前智能体断开、需要从零重新连接；链接不变。智能体下次调用会自动重连，一般无需手动操作。', () => freeAgentLease())">断开智能体连接</button>
             <button class="pet-btn ghost" type="button" @click="showCreate = true">重新创建宠物</button>
             <div class="pet-note">请不要把链接公开发布；别人拿到也能操作你的宠物。</div>
           </div>

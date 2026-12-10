@@ -9,11 +9,13 @@ import HomePage from '../divination/pages/HomePage.vue';
 import MenuPage from './pages/MenuPage.vue';
 import ResultPage from '../divination/pages/ResultPage.vue';
 import SlotMachinePage from '../slot/pages/SlotMachinePage.vue';
+import SlotAgentPage from '../slot/pages/SlotAgentPage.vue';
 import AdminConfigPage from '../slot/pages/AdminConfigPage.vue';
 import AdminCodesPage from '../slot/pages/AdminCodesPage.vue';
 import PointsPage from '../slot/pages/PointsPage.vue';
 import LeaderboardPage from '../slot/pages/LeaderboardPage.vue';
 import PetBattlePage from '../pet/pages/PetBattlePage.vue';
+import MonitorPage from '../monitor/pages/MonitorPage.vue';
 import { app, closeBook, closeModal, go } from './stores/app';
 import { auth, initAuth, openLogin } from './stores/auth';
 
@@ -59,11 +61,13 @@ onMounted(() => {
     <ResultPage />
     <HistoryPage />
     <SlotMachinePage />
+    <SlotAgentPage />
     <AdminConfigPage />
     <AdminCodesPage />
     <PointsPage />
     <LeaderboardPage />
     <PetBattlePage />
+    <MonitorPage />
 
     <div id="flyLayer"></div>
 

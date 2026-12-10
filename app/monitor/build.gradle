@@ -1,0 +1,14 @@
+// 根级构建文件：使用较旧但稳定的 AGP 7.x，兼容 JDK 11 与 Gradle 7.x
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:7.4.2'
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}

@@ -89,6 +89,10 @@ public final class PetWritableMapper {
         @Select("SELECT * FROM pet_agent_key WHERE pet_id = #{petId} AND status = 'ACTIVE' ORDER BY id DESC LIMIT 1")
         PetAgentKey activeByPet(@org.apache.ibatis.annotations.Param("petId") Long petId);
 
+        /** 显式清租约：updateById 默认跳过 null 字段，不能用来释放租约。 */
+        @org.apache.ibatis.annotations.Update("UPDATE pet_agent_key SET lease_owner = NULL, lease_until = NULL WHERE id = #{id}")
+        int releaseLease(@org.apache.ibatis.annotations.Param("id") Long id);
+
         @Update("UPDATE pet_agent_key SET status = 'REVOKED', revoked_at = NOW(), "
                 + "lease_owner = NULL, lease_until = NULL WHERE pet_id = #{petId} AND status = 'ACTIVE'")
         int revokeAll(@org.apache.ibatis.annotations.Param("petId") Long petId);

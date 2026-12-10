@@ -36,10 +36,7 @@ public class AgentLinkController {
         key.setLastUsedAt(LocalDateTime.now());
         keys.updateById(key);
 
-        String scheme = request.getScheme();
-        String host = request.getServerName() + (request.getServerPort() == 80
-                || request.getServerPort() == 443 ? "" : ":" + request.getServerPort());
-        String config = links.configJson(token, scheme, host);
+        String config = links.configJson(token, links.publicBase(request));
         if ("json".equalsIgnoreCase(format)) {
             return noCache(config, MediaType.APPLICATION_JSON_VALUE);
         }

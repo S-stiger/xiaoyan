@@ -7,6 +7,7 @@ export interface SlotGameContext {
   openAdmin?: () => void;
   openPoints?: () => void;
   openLeaderboard?: () => void;
+  openAgent?: () => void;
   isAdmin?: () => boolean;
 }
 export interface SlotGameController {

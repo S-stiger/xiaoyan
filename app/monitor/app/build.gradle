@@ -1,0 +1,31 @@
+apply plugin: 'com.android.application'
+
+android {
+    // AGP 7.x 要求显式声明 namespace
+    namespace 'com.xiaoyan.monitor'
+    compileSdk 33
+
+    defaultConfig {
+        applicationId "com.xiaoyan.monitor"
+        minSdk 21
+        targetSdk 33
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+// 刻意不引入任何第三方依赖：HttpURLConnection + org.json + Camera/AudioRecord/AudioTrack 均为框架自带
+dependencies {
+}

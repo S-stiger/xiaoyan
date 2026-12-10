@@ -70,6 +70,22 @@ async function enterFeature(screen: Screen): Promise<void> {
         <span class="feature-arrow" aria-hidden="true">›</span>
       </button>
 
+      <button v-if="auth.monitorAllowed" class="feature-card" type="button" @click="enterFeature('monitor')">
+        <span class="feature-icon">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="6" y="13" width="30" height="22" rx="4" fill="none" stroke="#B8873A" stroke-width="2" />
+            <circle cx="21" cy="24" r="6" fill="none" stroke="#A83232" stroke-width="1.6" />
+            <circle cx="21" cy="24" r="2" fill="#A83232" />
+            <path d="M36 19l6-3v16l-6-3z" fill="#2B2B2B" />
+          </svg>
+        </span>
+        <span class="feature-body">
+          <b>监控画面</b>
+          <small>实时画面 · 指定邮箱可见</small>
+        </span>
+        <span class="feature-arrow" aria-hidden="true">›</span>
+      </button>
+
       <button v-if="auth.role === 'ADMIN'" class="feature-card" type="button" @click="enterFeature('adminCodes')">
         <span class="feature-icon">
           <svg viewBox="0 0 48 48" aria-hidden="true">

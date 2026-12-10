@@ -1,0 +1,53 @@
+# 小严 · 监控摄像头媒体网关（MediaMTX）配置示例
+# 用法：复制为 mediamtx.yml，放在媒体网关目录，与后端同机或内网互通均可。
+# 职责：拉普通摄像头的 RTSP 流 / 收 RTMP 推流，统一输出 HLS 给 H5；鉴权回调交给 Spring Boot。
+# 注意：本文件不是 Spring Boot 配置，MediaMTX 是独立进程，不打进 jar / zip。
+
+# 通用设置
+logLevel: info
+api: no
+metrics: no
+pprof: no
+
+# 鉴权：请求到达网关时回调后端，由后端判断邮箱白名单 + 媒体 token
+authMethod: http
+authHttpAddress: http://127.0.0.1:8080/api/monitor/media-auth
+# 回调额外带共享密钥，后端用同一个值校验（对应 XIAOYAN_MONITOR_MEDIA_AUTH_SECRET）
+authHttpHeaders:
+  X-Monitor-Auth-Secret: "change-me"
+
+# HLS 输出：nginx 把 /monitor/hls/ 代理到本机的 8888
+hls: yes
+hlsAddress: :8888
+hlsAlwaysRemux: yes
+hlsSegmentDuration: 2s
+hlsPartDuration: 200ms
+hlsSegmentCount: 3
+hlsEncryption: no
+
+# RTSP / RTMP 监听（摄像头直接推流时用）
+rtsp: yes
+rtspAddress: :8554
+rtmp: yes
+rtmpAddress: :1935
+webrtc: no          # 低延迟 WEBRTC 预留，本版先不开
+
+paths:
+  # 示例 1：后端主动拉摄像头的 RTSP 流（最常见）
+  cam1:
+    source: rtsp://user:pass@192.168.1.64/stream1
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+
+  # 示例 2：摄像头/NVR 主动推 RTMP 到网关
+  # cam2:
+  #   source: publisher
+
+  # 示例 3：MJPEG 摄像头（把 http 地址换成实际地址）
+  # cam3:
+  #   source: http://192.168.1.65/mjpeg.cgi
+
+# 安全提示：
+# 1. authHttpAddress 里如果后端不在本机，改成后端内网地址；不要把 8080 暴露到公网。
+# 2. X-Monitor-Auth-Secret 必须与后端 xiaoyan.monitor.media-auth-secret 一致，部署时用环境变量覆盖。
+# 3. 摄像头源同时要写进后端 xiaoyan.monitor.sources，H5 才能看到入口。

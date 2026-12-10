@@ -47,12 +47,13 @@ public class McpGuard {
         return key;
     }
 
-    /** 首次调用抢占租约，后续每次续期；冲突 40902。 */
+    /**
+     * 续租约（仅作"最近活动"标记）：同一凭证就是同一个智能体，无论它重连多少次、
+     * 同时开多少 SSE 会话都不互斥。新会话直接把租约接管过来，绝不因旧会话占用而拒绝——
+     * 否则智能体自己重连会被自己的旧会话挡成 40902。数据正确性由幂等键与原子扣分保证。
+     */
     public void acquireLease(PetAgentKey key, String sessionId) {
         LocalDateTime now = LocalDateTime.now();
-        boolean free = key.getLeaseUntil() == null || key.getLeaseUntil().isBefore(now)
-                || sessionId.equals(key.getLeaseOwner());
-        if (!free) throw McpErrors.fail(McpErrors.LEASE, "已有活跃智能体，请稍后重试");
         key.setLeaseOwner(sessionId);
         key.setLeaseUntil(now.plusMinutes(LEASE_MINUTES));
         keys.updateById(key);
@@ -60,9 +61,9 @@ public class McpGuard {
 
     public void releaseLease(PetAgentKey key) {
         if (key == null) return;
-        key.setLeaseOwner(null);
-        key.setLeaseUntil(null);
-        keys.updateById(key);
+        // 必须用显式 UPDATE ... = NULL：MyBatis-Plus updateById 默认跳过 null 字段，
+        // 之前用它会让租约一直挂在库里，只能等 30 分钟过期。
+        keys.releaseLease(key.getId());
     }
 
     /** 60 次/分钟限频；超过 42901。 */

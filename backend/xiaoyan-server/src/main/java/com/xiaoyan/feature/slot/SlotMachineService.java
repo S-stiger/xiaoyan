@@ -325,7 +325,7 @@ public class SlotMachineService {
         return cache.get(String.format(KEY_RELIEF, userId, day)) == null;
     }
 
-    /** 只保留 8 种有效符号，押分上限 99，避免前端伪造超大值。 */
+    /** 只保留 8 种有效符号，每门上限 9（与前端押分面板逐条一致）。 */
     private Map<String, Integer> cleanBets(Map<String, Integer> bets) {
         Map<String, Integer> clean = new HashMap<>();
         if (bets == null) {
@@ -333,7 +333,7 @@ public class SlotMachineService {
         }
         for (Map.Entry<String, Integer> e : bets.entrySet()) {
             if (validSymbols.contains(e.getKey()) && e.getValue() != null && e.getValue() > 0) {
-                clean.put(e.getKey(), Math.min(99, e.getValue()));
+                clean.put(e.getKey(), Math.min(9, e.getValue()));
             }
         }
         return clean;

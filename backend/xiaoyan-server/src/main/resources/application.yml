@@ -1,78 +1,253 @@
+# ============================================================================
+# 小严 · 后端主配置
+# 说明：所有形如 ${环境变量:默认值} 的写法，优先读环境变量，未设置才用冒号后的默认值。
+#       生产部署建议用环境变量覆盖敏感值（数据库、邮箱、各类密钥），不要把真实密钥写进本文件。
+# ============================================================================
+
 server:
+  # HTTP 监听端口。整数，1~65535，默认 8080。
+  # 部署在 nginx 反向代理后面时保持 8080 即可，由 nginx 对外转 80/443；本机直连可改成任意空闲端口。
   port: 8080
 
 spring:
   application:
+    # 应用名称，任意字符串。用于日志与监控标识，不影响功能。
     name: xiaoyan-backend
+
+  # ------------------------------ 数据库 ------------------------------
   datasource:
+    # JDBC 连接串。环境变量 XIAOYAN_DB_URL。
+    # 格式：jdbc:mysql://主机:端口/库名?参数。serverTimezone=Asia/Shanghai 必须与业务时区一致。
     url: ${XIAOYAN_DB_URL:jdbc:mysql://124.221.176.238:3306/xiaoyan?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    # 数据库账号，环境变量 XIAOYAN_DB_USER。
     username: ${XIAOYAN_DB_USER:root}
+    # 数据库密码，环境变量 XIAOYAN_DB_PASSWORD。生产务必覆盖，切勿提交真实密码。
     password: ${XIAOYAN_DB_PASSWORD:Zch123.0}
+    # JDBC 驱动类名。固定为 MySQL 8 驱动；换数据库（如 H2）需同步改成对应驱动。
     driver-class-name: com.mysql.cj.jdbc.Driver
-  # 后端访问入口：zip 交付包从外部 static/ 读取；IDE 启动从源码静态目录读取，根路径返回 index.html
+
+  # ------------------------------ 静态资源 ------------------------------
   web:
     resources:
+      # 静态页面/资源的查找目录，多个用逗号分隔，按从左到右顺序命中。
+      # classpath:/static/                jar 内置的打包页面
+      # file:./static/                    瘦 jar / zip 部署时包外的 static 目录
+      # file:./src/main/resources/static/ 在 IDE 里从源码启动时的兜底
+      # file:./backend/.../static/        在项目根目录启动时从源码启动的兜底
       static-locations: classpath:/static/,file:./static/,file:./src/main/resources/static/,file:./backend/xiaoyan-server/src/main/resources/static/
-  # Flyway 统一管理 DDL：新库执行 V1 建表；已有旧库以 V1 为基线，只执行后续版本
+
+  # ------------------------------ Flyway 数据库迁移 ------------------------------
   flyway:
+    # 是否开启数据库迁移。true 开启 / false 关闭。生产与开发都建议 true，由脚本统一管理表结构。
     enabled: true
+    # 迁移脚本位置。classpath:db/migration 对应 resources/db/migration 目录。
     locations: classpath:db/migration
+    # 已有非空旧库时是否自动建立基线。true 是 / false 否。
+    # 本项目的旧库没有 Flyway 记录，必须设 true，否则启动报错。
     baseline-on-migrate: true
+    # 基线版本号，整数。1 表示把 V1 及更早的 schema 视为「已存在」，只执行 V2 及以后的脚本。
+    # 注意：V1 脚本的注释不要改动，改了会导致校验和不一致、迁移失败。
     baseline-version: 1
+    # 迁移前是否校验已执行脚本的校验和。true 是 / false 否。
+    # true 可防止有人偷偷改老脚本造成库结构不一致；本项目保持 true。
     validate-on-migrate: true
+
+  # ------------------------------ Redis（可选） ------------------------------
   redis:
+    # Redis 主机地址，环境变量 XIAOYAN_REDIS_HOST。默认本机 localhost。
     host: ${XIAOYAN_REDIS_HOST:localhost}
+    # Redis 端口，整数，默认 6379。
     port: ${XIAOYAN_REDIS_PORT:6379}
+    # Redis 密码，环境变量 XIAOYAN_REDIS_PASSWORD。留空表示无密码。
     password: ${XIAOYAN_REDIS_PASSWORD:}
+
+  # ------------------------------ 邮件（登录验证码） ------------------------------
   mail:
+    # SMTP 服务器地址，环境变量 XIAOYAN_MAIL_HOST。默认 QQ 邮箱 smtp.qq.com。
     host: ${XIAOYAN_MAIL_HOST:smtp.qq.com}
+    # SMTP 端口，整数。465 = SSL 直连（需 ssl.enable=true）；587 = STARTTLS。
     port: ${XIAOYAN_MAIL_PORT:465}
+    # 发件邮箱账号，环境变量 XIAOYAN_MAIL_USER。
     username: ${XIAOYAN_MAIL_USER:1476887765@qq.com}
+    # 发件邮箱授权码（不是登录密码），环境变量 XIAOYAN_MAIL_PASSWORD。生产务必覆盖。
     password: ${XIAOYAN_MAIL_PASSWORD:pyfmytmycfckggbg}
     properties:
+      # SMTP 是否需要认证。true 是 / false 否。QQ 邮箱等公网 SMTP 需要 true。
       mail.smtp.auth: true
+      # 是否启用 SSL。true 配合 465 端口；若改用 587 端口应设为 false 并另配 STARTTLS。
       mail.smtp.ssl.enable: true
+
+  # ------------------------------ JSON 序列化 ------------------------------
   jackson:
+    # JSON 时间序列化使用的时区。GMT+8 即北京时间；改成 Asia/Shanghai 等价。
     time-zone: GMT+8
+    # 日期时间格式。yyyy-MM-dd HH:mm:ss 表示「年-月-日 时:分:秒」。
     date-format: yyyy-MM-dd HH:mm:ss
 
 mybatis-plus:
   global-config:
     db-config:
+      # 主键生成策略：
+      #   auto        数据库自增（本项目 MySQL 用这个）
+      #   assign_id   雪花算法生成 Long 型 ID，不依赖数据库自增
+      #   assign_uuid UUID 字符串 ID
+      #   input       由代码手动赋值，框架不生成
+      # 当前为 auto，表主键须设为 AUTO_INCREMENT。
       id-type: auto
 
 app:
+  # ------------------------------ 缓存 ------------------------------
   cache:
-    # memory（默认，纯内存） | auto（有 Redis 用 Redis，否则内存） | redis（优先 Redis，失败回落内存）
+    # 缓存后端，字符串，取值：
+    #   memory 纯内存（默认，重启即失效，单机够用）
+    #   auto   有可用 Redis 就用 Redis，否则回落内存
+    #   redis  优先 Redis，连不上时回落内存（不报错）
+    # 环境变量 XIAOYAN_CACHE_TYPE。个人单机用 memory/auto 即可。
     type: ${XIAOYAN_CACHE_TYPE:auto}
+    # Redis 键前缀，任意字符串。用于多应用共用一个 Redis 时隔离命名空间，默认 xiaoyan:。
     redis-prefix: ${XIAOYAN_REDIS_PREFIX:xiaoyan:}
+
+  # ------------------------------ 登录鉴权 ------------------------------
   auth:
-    # 生产环境务必通过环境变量覆盖
+    # 登录 token 的 HMAC 签名密钥，任意字符串，生产环境务必用环境变量覆盖。
+    # 改动后所有已签发的 token 立即失效，用户需重新登录。
     token-secret: ${XIAOYAN_TOKEN_SECRET:xiaoyan-dev-secret-change-me}
+    # 登录 token 有效期，整数天，默认 7。到期后需重新登录。
     token-days: 7
+    # 邮箱验证码有效期，整数分钟，默认 5。超时验证码作废。
     code-ttl-minutes: 5
+    # 同一邮箱两次获取验证码的最小间隔，整数秒，默认 60。用于防刷，间隔内重复请求会被拒绝。
     code-resend-seconds: 60
-    # true：邮件未配置时验证码写入日志并随接口返回，方便本地联调；生产必须为 false
+    # 开发调试模式，true / false，默认 false。
+    # true：邮件未配置时把验证码写进日志并随接口返回，方便本地联调；生产必须为 false。
     dev-mode: ${XIAOYAN_AUTH_DEV_MODE:false}
+
+  # ------------------------------ 管理员白名单 ------------------------------
   admin:
-    # 管理员邮箱白名单（逗号分隔，不区分大小写）。命中的账号登录时 role 自动置为 ADMIN。
+    # 管理员邮箱白名单，逗号分隔，精确匹配、忽略大小写。环境变量 XIAOYAN_ADMIN_EMAILS。
+    # 命中的账号登录时角色自动置为 ADMIN，从而解锁后台管理入口。
     # 例：XIAOYAN_ADMIN_EMAILS=admin@example.com,owner@example.com
     emails: ${XIAOYAN_ADMIN_EMAILS:1476887765@qq.com}
 
 logging:
   level:
+    # 本应用 com.xiaoyan 包的日志级别，取值从少到多：
+    #   off < error < warn < info < debug < trace
+    # 默认 error 只打错误；排查问题时可临时改成 info 或 debug，量大，排查完请改回。
     com.xiaoyan: error
 
-# 老虎机：默认参数写在 SlotConfigService.DEFAULT_JSON，首次启动落库；管理员可通过接口修改。
+# ------------------------------ 老虎机（游戏本身） ------------------------------
 slot:
+  # 老虎机参数在内存中的缓存时间，整数秒，默认 300（5 分钟）。
+  # 管理员调参写入数据库后，最多等这个时长所有玩家生效（另有主动刷新机制）。
   config-cache-ttl-seconds: 300
 
-# 宠物大乐斗：托管链接凭证的 AES 加密密钥，部署时务必用环境变量覆盖。
-# 只影响连接页展示的完整链接；鉴权用 SHA-256 哈希，与密钥无关。
 xiaoyan:
+  # ------------------------------ 宠物大乐斗 ------------------------------
   pet:
+    # 宠物托管链接的 AES 加密密钥，部署时务必用环境变量覆盖，长度需 32 字节。
+    # 只影响连接页展示的完整链接是否可被解出；鉴权用的是 SHA-256 哈希，与此密钥无关。
     link-secret: ${XIAOYAN_PET_LINK_SECRET:xiaoyan-pet-link-dev-secret-32bytes!}
-    # 单场战斗节奏：challenge 只开战，readyAt 后 get_battle 才能结算；战斗之间没有冷却。
-    # AI 不要高频轮询：一个 pending 战斗最多每 poll-seconds 查一次即可。
+    # 托管链接给 AI 的 MCP 公网地址，环境变量 XIAOYAN_PUBLIC_BASE_URL。
+    # 本机直连可留空，自动用请求的 scheme/host；部署在 nginx/反代后面必须设置，否则会生成
+    # http://内网地址 导致公网 AI 连不上。留空时自动读 X-Forwarded-Proto / X-Forwarded-Host 转发头。
+    # 例：XIAOYAN_PUBLIC_BASE_URL=https://pet.example.com
+    # XIAOYAN_PUBLIC_BASE_URL:
+    # 单场战斗的总时长，整数秒，默认 45。challenge 只开战，readyAt 之后 get_battle 才能结算；
+    # 战斗之间没有冷却。设为 0 表示可立即结算（仅测试用）。
+    # 环境变量 XIAOYAN_PET_BATTLE_DURATION_SECONDS。
     battle-duration-seconds: ${XIAOYAN_PET_BATTLE_DURATION_SECONDS:45}
+    # AI 对同一个 pending 战斗的轮询冷却，整数秒，默认 10，最小 1。
+    # 含义：一场战斗最多每这么久查一次，避免智能体高频轮询打爆后端。
+    # 环境变量 XIAOYAN_PET_BATTLE_POLL_SECONDS。
     battle-poll-seconds: ${XIAOYAN_PET_BATTLE_POLL_SECONDS:10}
+
+  # ------------------------------ 老虎机托管（AI 代玩） ------------------------------
+  slot:
+    # 老虎机托管链接凭证的 AES 加密密钥，部署时建议用环境变量覆盖，长度需 32 字节。
+    # 只影响连接页展示的完整链接；鉴权用 SHA-256 哈希，与密钥无关。
+    link-secret: ${XIAOYAN_SLOT_LINK_SECRET:xiaoyan-slot-link-dev-secret-32bytes!}
+
+  # ------------------------------ 监控画面 ------------------------------
+  monitor:
+    # 监控画面观看白名单，逗号分隔，精确匹配、忽略大小写。环境变量 XIAOYAN_MONITOR_EMAILS。
+    # 只有命中邮箱的登录用户能看到「监控画面」菜单并观看；留空则无人可见。
+    # 注意：这里不复用管理员白名单，能看监控的不一定是管理员。
+    emails: ${XIAOYAN_MONITOR_EMAILS:1476887765@qq.com,}
+    # 单帧 JPEG 的最大字节数，整数，默认 204800（200KB）。超过返回 413，避免异常大帧打爆内存。
+    max-frame-bytes: 204800
+    # 服务端帧率上限，整数，默认 30。手机推帧快于该值时超频帧被丢弃（返回 seq:-1，不报错），
+    # 防止旧手机异常高频打爆后端。实际帧率由 Hub 按最近 1 秒真实到达帧数统计并展示。
+    max-fps: 30
+    # 单个设备允许的同时观看人数，整数，默认 5。超出的 SSE 观看请求返回 429。
+    max-viewers: 5
+    # SSE 观看票据有效期，整数秒，默认 60。票据一次性，过期需前端重新申请。
+    ticket-ttl-seconds: 60
+    # 摄像头 HLS 播放 token 有效期，整数秒，默认 1800（30 分钟），过期需重新申请。
+    media-token-ttl-seconds: 1800
+    # MediaMTX 鉴权回调的共享密钥，字符串，环境变量 XIAOYAN_MONITOR_MEDIA_AUTH_SECRET。
+    # 同时用于给 HLS 播放 token 做 HMAC 签名；必须与 mediamtx.yml 里的 authHttpHeaders 一致，
+    # 改这个值会让此前发出的所有播放 token 立即失效。
+    media-auth-secret: ${XIAOYAN_MONITOR_MEDIA_AUTH_SECRET:change-me}
+    # 设备离线判定时间，整数秒，默认 10。手机超过这么久没推画面即判离线，SSE 推送 OFFLINE 状态。
+    offline-seconds: 10
+    # 标准摄像头源列表（走 MediaMTX 拉流输出 HLS），数组；空数组 [] 表示未接入摄像头。
+    # 每项四个字段：
+    #   id   源唯一标识，字符串，用于生成 HLS 地址 /monitor/hls/{id}/index.m3u8
+    #   name 页面显示名，字符串，可省略（省略则用 id）
+    #   type 协议类型，字符串，常见 rtsp / rtmp / mjpeg，由 MediaMTX 负责拉流
+    #   url  摄像头流地址，字符串，如 rtsp://用户:密码@IP:554/stream
+    # 示例：sources:
+    #         - id: cam1
+    #           name: 门口摄像头
+    #           type: rtsp
+    #           url: rtsp://127.0.0.1/live
+    sources: []
+
+    # ---- 服务端留存（旁路异步，只留存不回放）----
+    archive:
+      # 是否开启留存，true / false，默认 false（关闭）。
+      # 开启后收帧时旁路异步落盘，完全不影响实时观看；环境变量 XIAOYAN_MONITOR_ARCHIVE_ENABLED。
+      enabled: ${XIAOYAN_MONITOR_ARCHIVE_ENABLED:true}
+      # 留存根目录，字符串，环境变量 XIAOYAN_MONITOR_ARCHIVE_ROOT。
+      # 必须指向数据盘上的大容量目录，不要放进 jar 或 zip 包，否则升级会被覆盖。
+      # 目录结构：{root}/{设备编号}/{日期}/{小时}.mp4
+      root: ${XIAOYAN_MONITOR_ARCHIVE_ROOT:./monitor-archive}
+      # 目标帧率，整数，默认 30，应与 App 设置一致。仅当分片元数据异常（时长/帧数不合理）
+      # 时才用它兜底计算成片帧率，正常情况按真实帧率还原时长。
+      fps: 30
+      # 分片时长，整数分钟，默认 60（每小时一个 MP4）。同时作为空闲超时阈值：
+      # 某分片超过这个时长没有新帧，就主动收尾并标记可转码，保证最后一个分片也能成片。
+      segment-minutes: 60
+      # 保留天数，整数，默认 30。超过这个天数的「设备/日期」目录会被定时任务删除。
+      # 单路 30fps 按约 8.6GB/天估算，30 天约需 260GB，请据此规划磁盘。
+      retain-days: 3
+      # 留存总配额，整数字节，默认 536870912000（500GB）；设为 0 表示不按配额清理。
+      # 与保留天数是「双阈值」：任一条件触发都会从最旧的目录开始删除，直到满足限制。
+      max-bytes: 0
+      # 落盘有界队列容量，整数，默认 600（约 20 秒 @30fps）。
+      # 队列满时新帧直接丢弃——只丢留存，不影响实时画面。调大更抗网络抖动但占更多内存。
+      queue-capacity: 600
+      # 外部 ffmpeg 可执行文件路径，字符串，默认 "./bin/ffmpeg"（部署包自带，Linux x86_64 静态版）。
+      # 工作目录是 zip 根目录时可直接用该默认值，服务器无需另行安装 ffmpeg。
+      # 想改用系统 ffmpeg 可设环境变量 XIAOYAN_MONITOR_FFMPEG=ffmpeg，或写绝对路径如 /usr/bin/ffmpeg。
+      # 若二进制缺失且系统也没有 ffmpeg，则只落原始帧、不转 MP4，并邮件告警；补上后重启即可转历史分片。
+      ffmpeg-path: ${XIAOYAN_MONITOR_FFMPEG:./bin/ffmpeg}
+      # H.264 视频质量（CRF），整数 0~51，默认 25。越小越清晰、体积越大；越大越省空间。
+      # 监控场景参考：28 最省（约 5.4GB/天）、25 推荐（约 8.6GB/天）、23 较清晰（约 10.8GB/天）。
+      ffmpeg-crf: 25
+      # 编码速度/压缩率权衡，字符串，可选（从快到慢）：
+      #   ultrafast / veryfast(默认) / faster / fast / medium / slow / slower / veryslow
+      # 越快越占 CPU、成片越大；越慢越省空间但转码耗时更久。旧服务器建议 veryfast 或 faster。
+      ffmpeg-preset: veryfast
+      # 转码失败后的重试次数，整数，默认 3。连续失败达到该次数即停止重试并告警，
+      # 原始帧会保留，可按文档里的 ffmpeg 命令手工补转，不会丢数据。
+      encode-retry: 3
+
+      # ---- 异常告警（仅在留存失败时发邮件给管理员，不做磁盘轮询）----
+      # 是否开启告警，true / false，默认 true。邮件发不出去只写日志，绝不影响实时观看。
+      # 收件人取 app.admin.emails（管理员白名单），与「谁能看监控」的 xiaoyan.monitor.emails 无关。
+      alert-enabled: ${XIAOYAN_MONITOR_ARCHIVE_ALERT_ENABLED:true}
+      # 同类告警冷却时间，整数分钟，默认 30。同一类异常、同一个对象在冷却期内只发一封，
+      # 防止磁盘满时每帧都告警把邮箱打爆。调小可更快收到提醒，但邮件会变多。
+      alert-cooldown-minutes: ${XIAOYAN_MONITOR_ARCHIVE_ALERT_COOLDOWN:30}

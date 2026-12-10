@@ -605,6 +605,11 @@ export function createSlotGame(ctx) {
       b.addEventListener('click', () => { sfx.click(); $(b.dataset.close).classList.remove('show'); }));
     ['rulesOverlay'].forEach((id) => $(id).addEventListener('click', (e) => { if (e.target === $(id)) $(id).classList.remove('show'); }));
     $('reliefBtn').addEventListener('click', claimRelief);
+    // 智能体托管入口：仅在按钮存在时绑定，引擎仍只创建一次、事件只绑一次
+    const agentBtn = $('agentBtn');
+    if (agentBtn) {
+      agentBtn.addEventListener('click', () => { sfx.click(); ctx.openAgent?.(); });
+    }
     $('guessSmall').addEventListener('click', () => playDouble('small'));
     $('guessBig').addEventListener('click', () => playDouble('big'));
     $('cashoutBtn').addEventListener('click', () => { sfx.click(); void cashout(); });

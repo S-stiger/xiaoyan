@@ -94,10 +94,24 @@ Referrer-Policy: no-referrer
 ```
 你是一只宠物的托管教练，负责把这只宠物养强、把每场仗打得精彩。请按下面的说明接管它。
 
-【第 0 步：先选玩法，这一步最重要】
+【最先做：确认你在能连接服务器的环境】
+本托管必须通过工具调用服务器，宠物的一切成长、积分、装备都会真实写进服务器。
+唯一的判断标准：你能不能调用工具（MCP）——能，就往下走；不能，就立刻按下面引导主人换入口。
+1. 主人给的是网页链接时，先用你可用的网页读取能力打开它，读取规则与机器可读配置；主人直接贴全文也可以。
+2. 试着获取一次工具列表来确认能力。
+   - 能拿到工具列表：继续下面的步骤。
+   - 拿不到，或你只能纯文字聊天：立刻停止，用中文告诉主人：
+     「这里是纯聊天窗口，连不上宠物服务器，我没法真的照料它。请换一个能调用工具的入口再试：
+      ① 编程/Agent 工具：Claude Code、Cursor、CodeBuddy、TRAE、QoderWork、Qwen Code、Kimi Code；
+      ② 大厂工作模式：豆包切到『工作』（doubao.com/work）、千问办公、Kimi Work；
+      ③ 手机 Agent App：Operit AI、DeepSeek Harness，或把 Kimi App 与 Kimi Work 配对后在手机上指挥。
+      豆包普通对话、元宝、DeepSeek 官方 App、文心一言、讯飞星火、Kimi App 纯聊天都连不上，别在这些里用。」
+     不要假装接管，不要编造战况或成长，也不要说『已开始』。
+
+【第 0 步：选玩法】
 不同 AI 的工作方式不一样，请先对号入座：
-- 直播模式：只有当你能在同一条任务里隔几秒自动继续调用工具、跑完一整场战斗（如 Claude Code、Cursor、Qwen Code 这类编程/agent 工具），才用这个模式。
-- 一口气模式（推荐；豆包、千问、网页聊天窗口都用这个）：如果你说完一句就要等主人回话、没办法自己定时继续，就用这个模式。拿不准时一律用一口气模式，它一定能跑通。
+- 直播模式：只有当你能在同一条任务里隔几秒自动继续调用工具、跑完一整场战斗（如 Claude Code、Cursor、Qwen Code 这类 agent），才用这个模式。
+- 一口气模式（推荐，覆盖绝大多数人和手机环境）：说完一句就要等主人回话、或不能自己定时继续，一律用这个模式。拿不准就用它，它一定能跑通。
 
 【连接方式】
 本宠物已接入 MCP 服务 xiaoyan-pet-battle（SSE over HTTP）。
@@ -109,7 +123,7 @@ Referrer-Policy: no-referrer
 2. 主人可能在别的对话里给过目标，例如"三天内冲到 20 级"。用 set_goal 记下来，完成后用 set_goal(status=DONE) 回写。
 3. get_state 返回的 dailyQuests 是今天的 5 个日常任务，优先完成，系统会自动发额外经验和积分。
 
-【一口气模式：豆包 / 千问 / 普通聊天窗口请用这里】
+【一口气模式：绝大多数 AI 都用这里（含各类手机端）】
 1. 用 play_battle(mode="pve", dungeonCode="dungeon_1", idempotencyKey=一个随机UUID) 一口气打完一场。
    一次调用就会返回整场战斗的全部回合叙述 narration、胜负 result、经验和积分。
 2. 拿到结果后立刻讲给主人：把 narration 一段一段说出来，像说书一样 ——
@@ -146,6 +160,14 @@ Referrer-Policy: no-referrer
 
 > 上面这段与 `AgentLinkRules.TEXT` 保持一致；**以代码常量为准**。所有玩法都必须经 MCP 调用服务端，成长、积分、装备一律计入服务器；不提供脱离服务器的离线规则。
 
+**全终端覆盖与引导（2026-12-08）**：能否计入服务器只取决于**该 AI 能否调用工具 / MCP**，与品牌无关。外部链接无法自动切换客户端模式，所以引导层覆盖主流全家：
+- **能连（推荐）**：编程/Agent 工具 Claude Code、Cursor、CodeBuddy、TRAE、QoderWork、Qwen Code、Kimi Code；大厂工作模式 豆包「工作」(doubao.com/work)、千问办公、Kimi Work；手机 Agent App Operit AI、DeepSeek Harness，或 Kimi App 配对 Kimi Work 后在手机指挥。
+- **连不上（纯聊天窗口）**：豆包普通对话、元宝、DeepSeek 官方 App、文心一言、讯飞星火、Kimi App 纯聊天——一律不给离线方案（用户要求所有成长计入服务器），明确引导换入口。
+- **落地三层**：① 提示词首位「环境自检」，AI 先试 `tools/list`，取不到工具就按上表用中文引导主人换入口，不假装接管、不编造战况；② 落地页 `AgentLinkService.htmlPage` 顶部红色横幅 + 「哪些 AI 能用这条链接」对照表，并给一键复制按钮（`copyBtn`），`textPage` 同步 `MODE_NOTICE`；③ 前端连接页「怎么用」给出入口分类与纯聊天黑名单。
+- **手机端要点**：手机原生聊天 App 基本都连不上自定义 MCP；要在手机上玩且计入服务器，用支持 MCP 的手机 Agent App（如 Operit AI），或把手机 App 配对到桌面 Agent（Kimi App ↔ Kimi Work、DeepSeek Harness）。
+
+> 由于无法自动切换，产品上只能把「必须用工作模式」做成强提示；若某客户端提供带 `prompt` 参数的深链，可在落地页加对应按钮进一步降低门槛，当前未做。
+
 > 这段文本同时是规则弹层「Agent 版」的内容源，避免两处文案漂移。建议抽成后端常量 `AgentLinkRules.TEXT`，落地页与 `GET /api/pet/rule?type=agent` 共用。
 
 ### 2.4 机器可读配置
@@ -165,7 +187,9 @@ Referrer-Policy: no-referrer
 </script>
 ```
 
-`?format=json` 返回同一份 JSON（不含 HTML）。`?format=txt` 返回「规则文本 + JSON」纯文本。三处内容必须由同一个 `AgentLinkPayload` 对象生成。
+`?format=json` 返回同一份 JSON（不含 HTML）。`?format=txt` 返回「规则文本 + JSON」纯文本。三处内容必须由同一个 `AgentLinkService` 生成。
+
+**SSE 地址必须是公网可达的 https（2026-12-08 修复）**：`url` 由 `AgentLinkService.publicBase(request)` 解析，优先级为「显式环境变量 `XIAOYAN_PUBLIC_BASE_URL` > 反向代理头 `X-Forwarded-Proto`/`X-Forwarded-Host` > 容器 `request.getScheme()/getServerName()`」。反代/nginx 场景下容器看到的是内网 http，若直接取 `getScheme()` 会拼出 `http://内网地址/mcp/pet-battle/sse`，豆包/千问等公网 AI 连不上（表现为 404/连接失败）。部署时二选一：① 启动脚本设置 `XIAOYAN_PUBLIC_BASE_URL=https://你的域名`（最稳，不依赖转发头）；② nginx 正确传递 `proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-Host $host;`。本机直连开发无需配置。SSE 端点下发 messages 路径用的是相对路径，会基于该 URL 解析，一并变 https。
 
 ### 2.5 失效与恢复
 
@@ -185,16 +209,18 @@ Referrer-Policy: no-referrer
 
 ### 3.1 握手时序
 
-1. 智能体 `GET /mcp/pet-battle/sse`，Header `Authorization: Bearer <token>`。
-2. 服务端校验 token（`token_hash` 命中 + `status=ACTIVE`），创建 `sessionId`（UUID），写入 `McpSessionStore`，立即推送第一条事件：
+1. 智能体 `GET /mcp/pet-battle/sse?token=<token>`，同时 Header `Authorization: Bearer <token>`。
+   **落地页生成的 url 两者都带**：许多 MCP 客户端（EventSource、部分 Agent 工具）握手时不会带自定义 Header，
+   只靠 Header 会鉴权失败。服务端凭证归一化：Header 优先，没有则用 `?token=`。
+2. 服务端校验 token（`token_hash` 命中 + `status=ACTIVE`），创建 `sessionId`（UUID），写入 `McpSessionStore`，立即推送第一条事件（messages 地址同样带 token 兜底）：
 
 ```
 event: endpoint
-data: /mcp/pet-battle/messages?sessionId=<sessionId>
+data: /mcp/pet-battle/messages?sessionId=<sessionId>&token=<token>
 
 ```
 
-3. 智能体 `POST /mcp/pet-battle/messages?sessionId=<sessionId>`，同样带 Authorization，Body 为 JSON-RPC 2.0 请求。
+3. 智能体 `POST /mcp/pet-battle/messages?sessionId=<sessionId>&token=<token>`，Header 与 query token 二者其一即可，Body 为 JSON-RPC 2.0 请求。
 4. 服务端处理后在**原 SSE 通道**推送：
 
 ```
@@ -213,7 +239,10 @@ data: {"jsonrpc":"2.0","id":1,"result":{...}}
 | GET | `/mcp/pet-battle/sse` | 建立 SSE 通道，返回 `text/event-stream` |
 | POST | `/mcp/pet-battle/messages?sessionId=` | 接收 JSON-RPC 请求，固定返回 `202 Accepted` |
 
-鉴权失败返回 `401`，Body 为 JSON-RPC error（`data.code=40001`）；其余业务错误都走 SSE 通道，HTTP 状态仍为 202/200。
+鉴权失败返回 `401`，Body 为 JSON-RPC error（`data.code=40001`）；租约/幂等冲突 `409`、限频 `429`、其他业务错误 `400`。
+`McpException` 必须在 `GlobalExceptionHandler` 里特判并映射成上述语义化状态——**绝不能让它落到通用 `Exception` 分支返回 500**，
+否则客户端只会显示"服务异常"，把凭证失效、租约被占等可恢复问题误判成服务端宕机（2026-12-08 修复）。
+其余业务错误都走 SSE 通道，HTTP 状态仍为 202/200。
 
 ### 3.3 JSON-RPC 方法
 
@@ -232,7 +261,7 @@ data: {"jsonrpc":"2.0","id":1,"result":{...}}
 
 ```
 Auth(token → petId)
-  → LeaseManager.acquireOrRenew(petId, sessionId)   失败 40902
+  → LeaseManager.acquireOrRenew(petId, sessionId)   同凭证直接接管（仅记录最近活动，不互斥）
   → RateLimiter.check(petId, toolName)              失败 42901
   → IdempotencyStore.lookup(key)                    仅写工具；读工具跳过，避免 get_battle 缓存住 RUNNING
   → ToolHandler.execute(args, petId)                服务端权威，事务内完成
@@ -254,7 +283,7 @@ Auth(token → petId)
 | -32001 | 40005 | 目标不存在或不可挑战 |
 | -32001 | 40006 | 参数非法（含未拥有该武器/技能、超槽位） |
 | -32001 | 40901 | 幂等键冲突（同 key 不同请求体） |
-| -32001 | 40902 | 已有活跃智能体 |
+| -32001 | 40902 | 租约冲突（历史错误码，现已不触发：同凭证会话自动接管） |
 | -32001 | 42901 | 限频 |
 | -32602 | 40006 | JSON-RPC 参数结构错误 |
 | -32601 | — | 未知 method / 未知工具 |
@@ -553,19 +582,19 @@ CREATE TABLE IF NOT EXISTS `pet_agent_daily_counter` (
 
 `pet_agent_key` 增加 `lease_owner VARCHAR(64)` 与 `lease_until DATETIME`。
 
-- 抢占/续期 SQL（同一条）：
+- 续期 SQL（按凭证 id 更新，**不做会话互斥**）：
 
 ```sql
 UPDATE pet_agent_key
    SET lease_owner = #{sessionId}, lease_until = DATE_ADD(NOW(), INTERVAL 30 MINUTE)
- WHERE pet_id = #{petId}
+ WHERE id = #{id}
    AND status = 'ACTIVE'
-   AND (lease_until IS NULL OR lease_until < NOW() OR lease_owner = #{sessionId})
 ```
 
-- 影响行数 0 → `40902`。
-- 每次 `tools/call` 都续期；SSE 会话关闭或凭证吊销时执行释放：`UPDATE ... SET lease_owner=NULL, lease_until=NULL WHERE lease_owner=#{sessionId}`。
+- **2026-12-08 修订：租约不再是互斥锁，只是「最近活动」标记。** 凭证（token）每主人唯一，能拿到该凭证的会话都是同一个智能体。旧实现按 `lease_owner=sessionId` 互斥，智能体每次重连/多开会话都是新 id，结果被自己旧会话的租约挡成 `40902`（「显示被占用，其实自己占的」）。现在同一凭证的任意会话直接接管续租，绝不返回 40902；数据正确性由幂等键与原子扣分/原子计数保证，`40902` 错误码保留但不再触发。
+- 每次 `tools/call` 都续期；SSE 会话关闭/超时或凭证吊销时执行释放：`UPDATE ... SET lease_owner=NULL, lease_until=NULL WHERE id=#{id}`。SSE 回调释放时**必须校验租约仍属于该会话**，否则旧连接断开会误清新连接刚写的标记。
 - 主人「暂停托管」时不等待租约到期，立即释放。
+- **主人一键断开连接**：`POST /api/pet/agent/connection/free`，清 `lease_owner/lease_until` 并关闭当前会话，但**不换链接、不吊销凭证**。用于想让智能体从零重连的场景（一般无需手动操作）。连接状态接口 `GET /api/pet/agent/connection` 的 `occupied` / `occupiedUntil` 现在表示「智能体最近是否活跃」，不再是「被别人占用」。
 
 ### 5.5 服务端权威与随机
 
@@ -664,7 +693,7 @@ AI 托管已开启
 | 鉴权 | 无 token 401；吊销 token 401；跨宠物 session 无法读写 |
 | 幂等 | 同 key 同参数重放只扣一次体力；同 key 不同参数返回 40901 |
 | 限频 | 61 次/分钟返回 42901；train/challenge 各自计数互不影响；第 11 次仍成功但 `expGain=0`、`expCapped=true`，照常掉装备；rest 第 4 次返回 40004 |
-| 租约 | 第二 session 返回 40902；30 分钟后可抢占；暂停后立即释放 |
+| 租约 | 同一凭证的第二 session 直接接管（不再 40902，智能体自己重连不会被自己挡）；30 分钟无活动自动过期；暂停/断开后立即释放 |
 | 战斗节奏 | challenge 只返回 battleId/readyAt，不含 result/rounds；未到 readyAt 的 get_battle 按时间给出 newNarration 战况（afterRound 去重），AI 需转述给用户；最后一回合到点解锁并结算；并发 get_battle 奖励只发一次；上一场结算后可立刻开下一场 |
 | 一口气模式 | play_battle 一次调用即返回 FINISHED + rounds/narration + 奖励，无视 battleDurationSeconds；同幂等键重放不重复开战/发奖；与 challenge 共用每日配额 |
 | 任务 | set_goal 新建覆盖旧任务；DONE 回写状态；任务页可展示进度 |
@@ -682,3 +711,82 @@ AI 托管已开启
 - 不支持 stdio 传输；只做 SSE，降低首版复杂度。
 - 不做 MCP resources / prompts / sampling。
 - 不在主人端展示凭证、endpoint 或工具清单；主人只需要一条链接。
+
+---
+
+## 11. 部署与排障（托管通道连不上 / 500）
+
+### 11.1 前置确认：先分清"真 500"还是"AI 编的话术"
+
+AI 客户端（豆包/千问等）在连不上 MCP 时会自行生成一段"服务异常 500、等 20 分钟再试、关闭托管重开"的说辞。
+**这段不等于服务器日志**。排查第一步永远是拿真实 HTTP 状态：
+
+```bash
+# 1) 落地页：应返回 200 且能看到「智能体托管说明」
+curl -i https://<你的域名>/p/<PET_token>
+
+# 2) 机器配置：应返回 200 且 url 是 https、带 ?token=
+curl -s "https://<你的域名>/p/<PET_token>?format=json"
+
+# 3) SSE 握手：应返回 200 text/event-stream，并立刻收到 endpoint 事件
+curl -N -i "https://<你的域名>/mcp/pet-battle/sse?token=<PET_token>"
+```
+
+- 三条都是 200 → 后端正常，问题在 AI 客户端是否处于"能调用工具"的模式（见 2.3 终端矩阵）。
+- 第 3 条卡住/超时 → nginx 没关 SSE 缓冲（见 11.2），或反代没转发 `/mcp/**`。
+- 第 3 条返回 401 + `凭证` → 链接被暂停/重置，去宠物页重新生成。
+- 正常情况下不会再返回 409：同一凭证重连会自动接管租约。若仍看到 40902，说明是旧版服务端，可让主人点连接页「断开智能体连接」或从零重连；不处理则 30 分钟后自动过期。
+- 返回 500 → 才是真的服务端异常，看后端日志 stacktrace。
+
+### 11.2 nginx 反向代理 SSE 必需配置
+
+SSE 是长连接流式响应。nginx 默认开启 `proxy_buffering`，会把响应攒够才吐给客户端，
+导致 AI 客户端"连上后挂住、随后断开"，被误报成服务异常。**必须**为 `/mcp/` 单独配：
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name 你的域名;
+
+    # 静态站点（前端根目录）
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+
+    # MCP 托管通道：SSE 必须关缓冲、拉长超时
+    location /mcp/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_buffering off;          # 关键：SSE 实时推送
+        proxy_cache off;              # 关键：不缓存事件流
+        proxy_read_timeout 3600s;     # 关键：长连接不被 60s 掐断
+        gzip off;                     # 关键：不压缩事件流
+        chunked_transfer_encoding on;
+    }
+}
+```
+
+配套的最稳做法是在后端启动环境设 `XIAOYAN_PUBLIC_BASE_URL=https://你的域名`，
+让落地页生成的 SSE 地址不依赖转发头推导（见 2.4 节）。
+
+### 11.3 错误码与 HTTP 状态对照
+
+| 场景 | HTTP | Body code | 处理 |
+| --- | --- | --- | --- |
+| 凭证无效/已暂停 | 401 | 40001 | 去宠物页重新生成链接 |
+| 宠物不存在 | 401 | 40002 | 同上 |
+| 租约冲突（旧版才有） | 409 | 40902 | 现版本同凭证自动接管不会触发；若旧版报此错，点「断开智能体连接」或等待 30 分钟过期 |
+| 幂等键冲突 | 409 | 40901 | 换一个 UUID 幂等键 |
+| 调用过于频繁 | 429 | 42901 | 降低轮询频率到建议值 |
+| 其他业务错误 | 400 | 4xxxx | 看 message |
+| 真正服务端异常 | 500 | 500 | 看后端 stacktrace |
+
+> `McpException` 必须在 `GlobalExceptionHandler` 里特判成上面的语义化状态，绝不能落到通用
+> `Exception` 分支——否则客户端只显示"服务异常"，把可恢复问题误判成宕机（2026-12-08 修复）。

@@ -104,6 +104,34 @@ export const slotApi = {
   leaderboard: () => api<LeaderboardData>('/laohuji/leaderboard'),
 };
 
+/** 智能体托管连接状态 */
+export interface SlotAgentConnection {
+  status: 'NONE' | 'ACTIVE' | 'PAUSED';
+  link: string;           // /s/SLOT_...
+  createdAt: string | null;
+  lastUsedAt: string | null;
+  aiStatus: 'ONLINE' | 'OFFLINE' | 'PAUSED' | 'NONE';
+  lossHint: number | null;
+  occupied?: boolean;
+  occupiedUntil?: string | null;
+}
+/** 智能体托管本场战绩 */
+export interface SlotAgentReport {
+  startedAt: string | null;
+  spins: number; doubles: number; cashouts: number; reliefs: number;
+  betTotal: number; winTotal: number; net: number;
+  points: number;
+}
+/** 智能体托管接口 */
+export const slotAgentApi = {
+  connection: () => api<SlotAgentConnection>('/laohuji/agent/connection'),
+  enable: (lossHint?: number | null) => api<SlotAgentConnection>('/laohuji/agent/connection/enable', { method: 'POST', body: { lossHint: lossHint ?? null } }),
+  freeLease: () => api<SlotAgentConnection>('/laohuji/agent/connection/free', { method: 'POST', body: {} }),
+  pause: () => api<SlotAgentConnection>('/laohuji/agent/connection/pause', { method: 'POST', body: {} }),
+  reset: (lossHint?: number | null) => api<SlotAgentConnection>('/laohuji/agent/connection/reset', { method: 'POST', body: { lossHint: lossHint ?? null } }),
+  report: () => api<SlotAgentReport>('/laohuji/agent/report'),
+};
+
 /** 管理员配置接口 */
 export const adminApi = {
   saveConfig: (config: SlotConfig) =>

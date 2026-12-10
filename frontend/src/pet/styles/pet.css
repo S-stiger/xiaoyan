@@ -82,6 +82,9 @@
 .pet-hist { margin-bottom: 6px; }
 .pet-link-box { margin-top: 8px; padding: 10px; border: 1px dashed #D8C9A8; border-radius: 8px; background: var(--bg); font-size: 12px; line-height: 1.7; word-break: break-all; user-select: text; -webkit-user-select: text; }
 .pet-note { font-size: 11px; color: var(--hint); line-height: 1.6; margin-top: 8px; }
+.pet-mode-warn { font-size: 12px; color: #8E2A2A; background: rgba(168,50,50,.08); border-left: 3px solid var(--accent); border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; line-height: 1.6; }
+.pet-occupied-warn { margin: 10px 0 0; }
+.pet-free-btn { font-size: 12px; letter-spacing: 0; padding: 9px 4px; border-color: var(--accent); color: var(--accent); }
 .pet-step { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.6; margin: 8px 0; }
 .pet-step i { width: 18px; height: 18px; flex: none; border-radius: 50%; background: rgba(168,50,50,.1); color: var(--accent); font-style: normal; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
 .pet-two { display: flex; gap: 8px; margin-bottom: 6px; }
