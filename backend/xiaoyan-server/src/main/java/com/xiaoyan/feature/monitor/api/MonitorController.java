@@ -6,6 +6,7 @@ import com.xiaoyan.feature.monitor.config.MonitorProperties;
 import com.xiaoyan.feature.monitor.service.MonitorAccessService;
 import com.xiaoyan.feature.monitor.service.MonitorArchiveService;
 import com.xiaoyan.feature.monitor.service.MonitorMediaAuthService;
+import com.xiaoyan.feature.monitor.service.MonitorBabyWatcher;
 import com.xiaoyan.feature.monitor.service.MonitorSourceRegistry;
 import com.xiaoyan.feature.monitor.service.MonitorStreamHub;
 import com.xiaoyan.feature.monitor.service.MonitorTicketStore;
@@ -41,12 +42,14 @@ public class MonitorController {
     private final MonitorMediaAuthService mediaAuth;
     private final MonitorSourceRegistry sources;
     private final MonitorArchiveService archive;
+    private final MonitorBabyWatcher babyWatcher;
     private final ObjectMapper json;
 
     public MonitorController(MonitorProperties properties, MonitorAccessService access,
                              MonitorStreamHub hub, MonitorTicketStore tickets,
                              MonitorMediaAuthService mediaAuth, MonitorSourceRegistry sources,
-                             MonitorArchiveService archive, ObjectMapper json) {
+                             MonitorArchiveService archive, MonitorBabyWatcher babyWatcher,
+                             ObjectMapper json) {
         this.properties = properties;
         this.access = access;
         this.hub = hub;
@@ -54,6 +57,7 @@ public class MonitorController {
         this.mediaAuth = mediaAuth;
         this.sources = sources;
         this.archive = archive;
+        this.babyWatcher = babyWatcher;
         this.json = json;
     }
 
@@ -95,6 +99,31 @@ public class MonitorController {
         out.put("token", mediaAuth.issue(access.currentEmail(), sourceId));
         out.put("expiresIn", mediaAuth.ttlSeconds());
         out.put("hlsUrl", "/monitor/hls/" + sourceId + "/index.m3u8");
+        return ApiResponse.ok(out);
+    }
+
+    /** 婴儿看护：功能是否可用（配置总开关 + 模型就绪），以及设备当前是否开启。 */
+    @GetMapping("/baby/status")
+    public ApiResponse<Map<String, Object>> babyStatus(
+            @RequestParam(value = "deviceId", required = false) String deviceId) {
+        if (!access.currentAllowed()) return ApiResponse.fail(403, "暂无查看权限");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("available", babyWatcher.modelReady());
+        out.put("enabled", deviceId != null && babyWatcher.isEnabled(deviceId));
+        return ApiResponse.ok(out);
+    }
+
+    /** 婴儿看护：H5 打开/关闭某设备的检测。只对真实连入的手机设备生效。 */
+    @PostMapping("/baby/switch")
+    public ApiResponse<Map<String, Object>> babySwitch(@RequestBody(required = false) Map<String, Object> body) {
+        if (!access.currentAllowed()) return ApiResponse.fail(403, "暂无查看权限");
+        String deviceId = string(body, "deviceId", null);
+        if (deviceId == null || !hub.hasPhoneDevice(deviceId)) return ApiResponse.fail(400, "设备不存在");
+        boolean on = body != null && Boolean.TRUE.equals(body.get("enabled"));
+        if (!babyWatcher.modelReady() && on) return ApiResponse.fail(503, "检测器尚未就绪，请稍后重试");
+        if (on) babyWatcher.enable(deviceId); else babyWatcher.disable(deviceId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("enabled", on);
         return ApiResponse.ok(out);
     }
 
@@ -147,6 +176,8 @@ public class MonitorController {
                             + "\",\"fps\":" + hub.fps(deviceId) + ",\"waitingSeconds\":0}"));
             MonitorStreamHub.Event latest = hub.latestFrameEvent(deviceId);
             if (latest != null) emitter.send(SseEmitter.event().name(latest.name).data(latest.data));
+            MonitorStreamHub.Event activity = hub.latestActivityEvent(deviceId);
+            if (activity != null) emitter.send(SseEmitter.event().name(activity.name).data(activity.data));
         } catch (IOException e) {
             hub.unsubscribe(deviceId, emitter);
         }
@@ -177,6 +208,8 @@ public class MonitorController {
         out.put("seq", hub.publish(resolvedId, jpeg));
         // 旁路留存：非阻塞入队，队列满/关闭时自动丢弃，绝不影响实时链路
         archive.offer(resolvedId, jpeg, System.currentTimeMillis());
+        // 旁路婴儿检测：非阻塞入队，仅在该设备开启检测且有观众时推理
+        babyWatcher.offer(resolvedId, jpeg);
         return ApiResponse.ok(out);
     }
 
@@ -194,6 +227,8 @@ public class MonitorController {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("deviceId", resolvedId);
         out.put("seq", hub.uploadAudio(resolvedId, pcm));
+        // 旁路留存：语音与画面分队列落盘，成片时混入 MP4；不影响实时对讲
+        archive.offerAudio(resolvedId, pcm, System.currentTimeMillis());
         return ApiResponse.ok(out);
     }
 

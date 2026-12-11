@@ -41,6 +41,11 @@ public final class MonitorService extends Service {
     private FrameUploader uploader;
     private AudioCapture audioCapture;
     private TalkbackReceiver talkback;
+    private GravityOrienter orienter;
+    /** 当前摄像头传感器方向（CameraInfo.orientation），打开摄像头时读取 */
+    private volatile int cameraOrientation;
+    /** 当前摄像头 id，用于读取 CameraInfo；-1 表示用系统默认 */
+    private int cameraId = -1;
     private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
     private final FrameEncoder encoder = new FrameEncoder();
 
@@ -48,6 +53,7 @@ public final class MonitorService extends Service {
     private SurfaceTexture dummyTexture;
     private byte[] callbackBuffer;
     private byte[] copyBuffer;
+    private byte[] rotateBuffer;
     private int previewWidth;
     private int previewHeight;
     private volatile boolean cameraRunning = false;
@@ -71,6 +77,7 @@ public final class MonitorService extends Service {
     public void onCreate() {
         super.onCreate();
         prefs = new Prefs(this);
+        orienter = new GravityOrienter(this);
     }
 
     @Override
@@ -153,17 +160,32 @@ public final class MonitorService extends Service {
         int facing = prefs.isFrontCamera()
                 ? Camera.CameraInfo.CAMERA_FACING_FRONT
                 : Camera.CameraInfo.CAMERA_FACING_BACK;
+        // 找到该朝向的真实 cameraId，才能读到它自己的传感器方向
+        int id = findCameraId(facing);
         Camera cam = null;
         try {
-            cam = Camera.open(facing);
+            cam = id >= 0 ? Camera.open(id) : Camera.open(facing);
         } catch (Throwable t) {
             // 指定朝向打开失败时，尝试系统默认摄像头
-            try { cam = Camera.open(); } catch (Throwable ignored) { }
+            try { cam = Camera.open(); id = -1; } catch (Throwable ignored) { }
         }
         if (cam == null) {
             sLastError = "摄像头打开失败，仅语音可用";
             return;
         }
+        cameraId = id;
+        // 读取该摄像头的传感器方向（相对设备自然竖屏）；失败时按常见值兜底
+        int orientation = prefs.isFrontCamera() ? 270 : 90;
+        if (id >= 0) {
+            try {
+                Camera.CameraInfo info = new Camera.CameraInfo();
+                Camera.getCameraInfo(id, info);
+                orientation = info.orientation;
+            } catch (Throwable ignored) { }
+        }
+        cameraOrientation = orientation;
+        // 重力传感器开始工作，之后每帧自动按物理摆放方向转正
+        orienter.start();
 
         try {
             Camera.Parameters params = cam.getParameters();
@@ -197,8 +219,22 @@ public final class MonitorService extends Service {
         }
     }
 
+    /** 遍历系统摄像头，返回指定朝向的 cameraId；找不到返回 -1 */
+    private static int findCameraId(int facing) {
+        try {
+            int count = Camera.getNumberOfCameras();
+            for (int i = 0; i < count; i++) {
+                Camera.CameraInfo info = new Camera.CameraInfo();
+                Camera.getCameraInfo(i, info);
+                if (info.facing == facing) return i;
+            }
+        } catch (Throwable ignored) { }
+        return -1;
+    }
+
     private void closeCamera() {
         cameraRunning = false;
+        if (orienter != null) orienter.stop();
         if (camera != null) {
             try { camera.setPreviewCallbackWithBuffer(null); } catch (Throwable ignored) { }
             try { camera.stopPreview(); } catch (Throwable ignored) { }
@@ -211,6 +247,7 @@ public final class MonitorService extends Service {
         }
         callbackBuffer = null;
         copyBuffer = null;
+        rotateBuffer = null;
     }
 
     /** 选面积最接近 640x480、且接近 4:3 的预览尺寸 */
@@ -254,7 +291,20 @@ public final class MonitorService extends Service {
         System.arraycopy(data, 0, copyBuffer, 0, data.length);
         try { cam.addCallbackBuffer(data); } catch (Throwable ignored) { }
 
-        byte[] jpeg = encoder.encodeToJpeg(copyBuffer, previewWidth, previewHeight, 65);
+        // 摄像头回调的是传感器原始方向。自动转正：结合摄像头传感器方向
+        // 与重力传感器感知到的物理摆放（正放/倒放/横放），每帧算出应旋转的角度。
+        // 手机怎么装画面都自动正立，用户无需手动设置；重力变化实时生效。
+        // H5 与本地预览拿到同一份正向画面，婴儿检测框的归一化坐标也对得上。
+        int rotation = orienter.rotationFor(cameraOrientation);
+        byte[] frame = Nv21Rotator.rotate(copyBuffer, previewWidth, previewHeight,
+                rotation, rotateBuffer);
+        if (frame == null) return;
+        if (frame != copyBuffer) rotateBuffer = frame;   // 0° 时直接复用原帧，不覆盖旋转缓冲
+        int[] outSize = Nv21Rotator.outSize(previewWidth, previewHeight, rotation);
+        int frameW = outSize[0];
+        int frameH = outSize[1];
+
+        byte[] jpeg = encoder.encodeToJpeg(frame, frameW, frameH, 65);
         if (jpeg != null) {
             sLatestJpeg = jpeg;
             uploader.offer(jpeg);

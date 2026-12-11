@@ -43,6 +43,8 @@ public class MonitorStreamHub {
 
     private static final class Channel {
         volatile Frame latest;
+        /** 最新婴儿看护状态（activity 事件 data），新观众进入时补发。 */
+        volatile Event latestActivity;
         volatile long frameSeq;
         volatile long lastPublishAt;
         /** 设备首次/最近推送画面或语音的时间；仅真正连接过的设备进入设备列表。 */
@@ -126,6 +128,27 @@ public class MonitorStreamHub {
         synchronized (c) {
             return c.latest == null ? null : frameEvent(c.latest);
         }
+    }
+
+    /** 新观众补发的最新婴儿看护状态；无则返回 null。 */
+    public Event latestActivityEvent(String deviceId) {
+        Channel c = channels.get(deviceId);
+        return c == null ? null : c.latestActivity;
+    }
+
+    /** 广播婴儿看护状态：记住最新值供新观众补发，并推给当前所有观众。 */
+    public void publishActivity(String deviceId, Map<String, Object> data) {
+        Channel c = channels.get(deviceId);
+        if (c == null || c.viewers.isEmpty()) return; // 无观众不广播，省资源
+        Event event = new Event("activity", writeJson(data));
+        c.latestActivity = event;
+        broadcast(c, event);
+    }
+
+    /** 关闭检测时清掉缓存状态，避免新观众补发到过期状态。 */
+    public void clearActivity(String deviceId) {
+        Channel c = channels.get(deviceId);
+        if (c != null) c.latestActivity = null;
     }
 
     public boolean isOnline(String deviceId) {

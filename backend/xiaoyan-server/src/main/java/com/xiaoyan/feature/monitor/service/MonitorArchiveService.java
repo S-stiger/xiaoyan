@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -35,6 +36,10 @@ public class MonitorArchiveService {
     public static final String FRAMES_DIR = "_frames";
     public static final String META_FILE = "meta.txt";
     public static final String READY_FILE = ".ready";
+    /** 同一小时的裸 PCM（8kHz/16bit 小端/单声道），与 _frames 并列，成片时混入 MP4。 */
+    public static final String AUDIO_FILE = "audio.pcm";
+    /** 分片收尾时写这个标记，音频写线程见到它就不再追加，避免成片后语音继续写进来。 */
+    public static final String AUDIO_FROZEN = ".audio.frozen";
     private static final String DEVICE_PATTERN = "[A-Za-z0-9_-]{1,64}";
 
     private static final ThreadLocal<SimpleDateFormat> DATE_FMT =
@@ -45,12 +50,16 @@ public class MonitorArchiveService {
     private final MonitorProperties.Archive cfg;
     private final MonitorArchiveAlerter alerter;
     private final BlockingQueue<PendingFrame> queue;
+    private final BlockingQueue<PendingAudio> audioQueue;
     private final AtomicLong dropped = new AtomicLong();
     private final AtomicLong written = new AtomicLong();
+    private final AtomicLong audioWritten = new AtomicLong();
     private final Object writeLock = new Object();
+    private final Object audioLock = new Object();
 
     private volatile boolean running = false;
     private Thread writer;
+    private Thread audioWriter;
 
     // 当前分片上下文，仅持 writeLock 时访问
     private String currentKey;
@@ -69,6 +78,8 @@ public class MonitorArchiveService {
         this.cfg = properties.getArchive();
         this.alerter = alerter;
         this.queue = new ArrayBlockingQueue<>(Math.max(1, cfg.getQueueCapacity()));
+        // 语音每 200ms 一块（5 块/秒），队列不必和视频帧一样大
+        this.audioQueue = new ArrayBlockingQueue<>(Math.max(64, cfg.getQueueCapacity() / 4));
     }
 
     private void alarm(String kind, String target, String detail, Throwable error) {
@@ -82,15 +93,22 @@ public class MonitorArchiveService {
         writer = new Thread(this::loop, "monitor-archive-writer");
         writer.setDaemon(true);
         writer.start();
-        log.info("监控留存已启动：root={} crf={} retainDays={}",
-                cfg.getRoot(), cfg.getFfmpegCrf(), cfg.getRetainDays());
+        if (cfg.isAudioEnabled()) {
+            audioWriter = new Thread(this::audioLoop, "monitor-archive-audio");
+            audioWriter.setDaemon(true);
+            audioWriter.start();
+        }
+        log.info("监控留存已启动：root={} crf={} retainDays={} audio={}",
+                cfg.getRoot(), cfg.getFfmpegCrf(), cfg.getRetainDays(), cfg.isAudioEnabled());
     }
 
     @PreDestroy
     public void stop() {
         running = false;
         if (writer != null) writer.interrupt();
+        if (audioWriter != null) audioWriter.interrupt();
         flush();
+        flushAudio();
         finalizeCurrentShard();
     }
 
@@ -102,6 +120,50 @@ public class MonitorArchiveService {
             return;
         }
         if (!queue.offer(new PendingFrame(deviceId, jpeg, timeMs))) dropped.incrementAndGet();
+    }
+
+    /** 收语音侧调用：8kHz/16bit 小端/单声道裸 PCM，非阻塞入队，满则丢弃。 */
+    public void offerAudio(String deviceId, byte[] pcm, long timeMs) {
+        if (!cfg.isEnabled() || !cfg.isAudioEnabled() || pcm == null || pcm.length == 0) return;
+        if (!validDevice(deviceId)) {
+            dropped.incrementAndGet();
+            return;
+        }
+        if (!audioQueue.offer(new PendingAudio(deviceId, pcm, timeMs))) dropped.incrementAndGet();
+    }
+
+    private void audioLoop() {
+        while (running) {
+            try {
+                PendingAudio a = audioQueue.poll(500, TimeUnit.MILLISECONDS);
+                if (a != null) writeAudio(a);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (Throwable t) {
+                log.warn("监控留存语音落盘异常", t);
+            }
+        }
+    }
+
+    /** 追加写一个语音块到当前小时；该小时已冻结（分片收尾）则直接丢弃。 */
+    private void writeAudio(PendingAudio a) {
+        synchronized (audioLock) {
+            Path shard = shardDir(a.deviceId, a.timeMs);
+            Path frozen = shard.resolve(AUDIO_FROZEN);
+            if (Files.exists(frozen)) return;
+            try {
+                Files.createDirectories(shard);
+                Files.write(shard.resolve(AUDIO_FILE), a.pcm,
+                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                audioWritten.incrementAndGet();
+            } catch (IOException e) {
+                log.warn("写留存语音失败 {}", shard, e);
+                alarm(MonitorArchiveAlerter.KIND_WRITE_FAIL, shard.resolve(AUDIO_FILE).toString(),
+                        "写入留存语音块失败（常见原因：磁盘满 / 权限不足）", e);
+                dropped.incrementAndGet();
+            }
+        }
     }
 
     private void loop() {
@@ -191,6 +253,10 @@ public class MonitorArchiveService {
             try {
                 writeMeta();
                 Files.write(shardDir.resolve(READY_FILE), new byte[0]);
+                // 冻结该小时语音：分片一旦收尾就不再追加，否则成片后语音会写到已完成的 mp4 之外
+                synchronized (audioLock) {
+                    Files.write(shardDir.resolve(AUDIO_FROZEN), new byte[0]);
+                }
                 log.info("留存分片就绪：{} 帧数={}", shardDir, currentCount);
             } catch (IOException e) {
                 log.warn("标记留存分片 ready 失败 {}", shardDir, e);
@@ -219,8 +285,16 @@ public class MonitorArchiveService {
         while ((frame = queue.poll()) != null) drain(frame);
     }
 
+    /** 同步排空语音队列，供测试与关闭钩子使用。 */
+    public void flushAudio() {
+        if (!cfg.isEnabled() || !cfg.isAudioEnabled()) return;
+        PendingAudio a;
+        while ((a = audioQueue.poll()) != null) writeAudio(a);
+    }
+
     public long droppedCount() { return dropped.get(); }
     public long writtenCount() { return written.get(); }
+    public long audioWrittenCount() { return audioWritten.get(); }
 
     static boolean validDevice(String deviceId) {
         return deviceId != null && deviceId.matches(DEVICE_PATTERN);
@@ -233,8 +307,12 @@ public class MonitorArchiveService {
         return deviceId + "|" + dateOf(timeMs) + "|" + hourOf(timeMs);
     }
 
+    private Path shardDir(String deviceId, long timeMs) {
+        return Paths.get(cfg.getRoot(), deviceId, dateOf(timeMs), hourOf(timeMs));
+    }
+
     private Path shardFramesDir(String deviceId, long timeMs) {
-        return Paths.get(cfg.getRoot(), deviceId, dateOf(timeMs), hourOf(timeMs), FRAMES_DIR);
+        return shardDir(deviceId, timeMs).resolve(FRAMES_DIR);
     }
 
     /** 分片元数据；encoder 读取它计算真实帧率。 */
@@ -277,6 +355,18 @@ public class MonitorArchiveService {
         PendingFrame(String deviceId, byte[] jpeg, long timeMs) {
             this.deviceId = deviceId;
             this.jpeg = jpeg;
+            this.timeMs = timeMs;
+        }
+    }
+
+    static final class PendingAudio {
+        final String deviceId;
+        final byte[] pcm;
+        final long timeMs;
+
+        PendingAudio(String deviceId, byte[] pcm, long timeMs) {
+            this.deviceId = deviceId;
+            this.pcm = pcm;
             this.timeMs = timeMs;
         }
     }

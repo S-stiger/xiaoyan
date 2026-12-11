@@ -3,8 +3,10 @@
 一台 Android 手机作为采集端：把摄像头画面和麦克风语音推送到服务器，并播放服务器下发的对讲语音。
 
 - 纯 Java，API 21（Android 5.0）+ 兼容
-- 不依赖任何第三方库：网络用 `HttpURLConnection`，JSON 用 `org.json`，音视频用 `Camera1` / `AudioRecord` / `AudioTrack`
+- 网络用 `HttpURLConnection`，JSON 用 `org.json`，音视频用 `Camera1` / `AudioRecord` / `AudioTrack`
+- 仅引入 AndroidX Core 供 FileProvider 使用（内部更新安装 APK 需要），无其它第三方库
 - 全部网络操作在子线程，主线程只负责界面与预览
+- 支持内部版本更新：启动时自动检查、强制更新、下载校验安装，详见 `docs/project/05-APK内部版本更新.md`
 
 ---
 
@@ -22,10 +24,34 @@
 
 ## 二、编译与安装
 
+**常规发版不需要手动打包 APK**——打后端包时会自动编译、签名并把安装包放进后端 zip（见下方"版本号与发版"）。本节仅用于本机调试安装：
+
 1. 用数据线连接手机，打开 USB 调试，Android Studio 选择设备后点 **Run**（安装 debug 包）。
-2. 生成正式包：`Build > Generate Signed Bundle / APK > APK`，新建 keystore 并填写别名与密码，选择 `release`。
-3. 命令行安装：`adb install -r app-release.apk`（或 Android Studio 输出的 APK 路径）。
-4. 覆盖安装需要在同一签名下进行；更换 keystore 时需先卸载旧版本。
+2. 命令行安装：`adb install -r <apk路径>`。
+3. 覆盖安装需要在同一签名下进行；更换 keystore 时需先卸载旧版本。
+
+> **签名很重要**：内部版本更新靠"同签名覆盖安装"。请一直用同一个 keystore，别新建或替换，否则设备端检查到新版本也装不上，只能手动卸载重装（设备编号会变）。
+
+### 版本号与发版（打后端包即发版）
+
+版本号唯一来源是后端 `application.yml` 的 `xiaoyan.apk` 节点，`version.properties` 由打包脚本自动生成，不要再手改。每次发版：
+
+1. 编辑 `backend/xiaoyan-server/src/main/resources/application.yml`：
+   - `version-code` **+1**（必做，否则手机不认为是新版本）
+   - `version-name`、`changelog` 按需改；需要强制更新时改 `force-update` / `min-supported-code`
+2. 打后端包：`cd backend && mvn package`
+   - 打包会自动编 H5 → 编译 + 签名 APK → 生成 `static/apk/manifest.json` + 复制 APK → 一起打进 zip。
+   - 本机无 Android SDK/Gradle 时用 `mvn package -DskipApk=true` 跳过 APK。
+3. 部署后端 zip，设备端启动即检查到新版本。
+
+**首次 / 换机器配置签名凭据**（复制模板填密码，二选一）：
+
+- 本地文件：`app/monitor/signing.local.ps1`（gitignore，不进版本库），模板见 `signing.local.example.ps1`；
+- 或环境变量 `XIAOYAN_KEYSTORE_PASSWORD` / `XIAOYAN_KEY_ALIAS` / `XIAOYAN_KEY_PASSWORD`。
+
+Gradle/JDK 可用 `XIAOYAN_GRADLE` / `XIAOYAN_JAVA_HOME` 覆盖，脚本也会在常见位置自动搜索。
+
+完整设计与参数说明见 `docs/project/05-APK内部版本更新.md`。
 
 ---
 
@@ -42,6 +68,7 @@
 | `MODIFY_AUDIO_SETTINGS` | 对讲播放时的音频通路调整 |
 | `POST_NOTIFICATIONS` | Android 13+ 显示常驻通知 |
 | `FOREGROUND_SERVICE_CAMERA` / `FOREGROUND_SERVICE_MICROPHONE` | Android 14+ 摄像头/麦克风类型前台服务，旧系统自动忽略 |
+| `REQUEST_INSTALL_PACKAGES` | 内部版本更新：Android 8+ 安装 APK 需要，用户还需在系统设置里允许本应用安装未知来源 |
 
 Android 6.0（API 23）+ 在点击「开始监控」时动态申请摄像头、麦克风；Android 13+ 同时申请通知权限。
 拒绝权限后对应功能不可用：无摄像头权限时仅语音可用，无录音权限时仅画面可用。
@@ -120,12 +147,18 @@ app/monitor/
 ├─ build.gradle
 ├─ gradle.properties
 ├─ gradle/wrapper/gradle-wrapper.properties
+├─ version.properties         由打包脚本自动生成，勿手改
+├─ build-apk.ps1              打包入口：读版本→编译签名→生成清单（后端 pom 调用）
+├─ signing.local.example.ps1  签名凭据模板（复制为 signing.local.ps1 填写）
+├─ signing.local.ps1          本地签名密码（gitignore）
+├─ release.ps1                旧版手动发布脚本，保留作应急
 ├─ .gitignore
 ├─ app/build.gradle
 ├─ app/proguard-rules.pro
 ├─ app/src/main/AndroidManifest.xml
 └─ app/src/main/java/com/xiaoyan/monitor/
-   ├─ MainActivity.java       配置界面、本地预览、动态权限
+   ├─ MainActivity.java       配置界面、本地预览、动态权限、版本更新入口
+   ├─ AppUpdater.java         版本检查、下载、SHA-256 校验、拉起安装
    ├─ MonitorService.java     前台服务、摄像头采集、帧率节流
    ├─ FrameEncoder.java       NV21 → JPEG
    ├─ FrameUploader.java      画面 POST + 通用二进制 POST 工具

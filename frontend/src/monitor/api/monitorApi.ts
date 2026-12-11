@@ -23,6 +23,27 @@ export interface MediaTicket {
   hlsUrl: string;
 }
 
+/** 婴儿看护：检测框（归一化 0~1，相对画面）。 */
+export interface BabyBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 婴儿看护状态：state=OFF/NO_BABY/QUIET/MOVING。 */
+export interface BabyActivity {
+  state: 'OFF' | 'NO_BABY' | 'QUIET' | 'MOVING';
+  hasBaby: boolean;
+  box?: BabyBox;
+  sinceMs: number;
+}
+
+export interface BabyStatus {
+  available: boolean;
+  enabled: boolean;
+}
+
 export const monitorApi = {
   access: () => api<{ allowed: boolean }>('/monitor/access'),
   devices: () => api<MonitorDevice[]>('/monitor/devices'),
@@ -37,5 +58,12 @@ export const monitorApi = {
   speak: (deviceId: string, pcmBase64: string) => api<{ seq: number }>('/monitor/audio/speak', {
     method: 'POST',
     body: { deviceId, pcm: pcmBase64 },
+  }),
+  babyStatus: (deviceId: string) => api<BabyStatus>(
+    `/monitor/baby/status?deviceId=${encodeURIComponent(deviceId)}`,
+  ),
+  babySwitch: (deviceId: string, enabled: boolean) => api<{ enabled: boolean }>('/monitor/baby/switch', {
+    method: 'POST',
+    body: { deviceId, enabled },
   }),
 };

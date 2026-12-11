@@ -157,6 +157,8 @@ public class MonitorArchiveEncoder {
         if (code == 0 && mp4Produced(mp4)) {
             deleteQuietly(frames);
             deleteQuietly(shard.resolve(MonitorArchiveService.READY_FILE));
+            deleteQuietly(shard.resolve(MonitorArchiveService.AUDIO_FILE));
+            deleteQuietly(shard.resolve(MonitorArchiveService.AUDIO_FROZEN));
             failures.remove(shard);
             log.info("留存转码完成：{} 帧数={} fps={}", mp4, meta.frameCount, String.format(Locale.ROOT, "%.2f", realFps));
         } else {
@@ -190,6 +192,22 @@ public class MonitorArchiveEncoder {
         cmd.add(String.format(Locale.ROOT, "%.2f", realFps));
         cmd.add("-i");
         cmd.add(frames.resolve("%06d.jpg").toString());
+
+        // 同一小时若有语音裸流，作为第二路输入混流。
+        // APK 上行就是 8kHz/16bit 小端/单声道，直接按 s16le 读，无需先转 WAV。
+        Path audio = frames.getParent().resolve(MonitorArchiveService.AUDIO_FILE);
+        boolean hasAudio = cfg.isAudioEnabled() && Files.isRegularFile(audio) && sizeOf(audio) > 0;
+        if (hasAudio) {
+            cmd.add("-f");
+            cmd.add("s16le");
+            cmd.add("-ar");
+            cmd.add("8000");
+            cmd.add("-ac");
+            cmd.add("1");
+            cmd.add("-i");
+            cmd.add(audio.toString());
+        }
+
         cmd.add("-c:v");
         cmd.add("libx264");
         cmd.add("-preset");
@@ -198,10 +216,26 @@ public class MonitorArchiveEncoder {
         cmd.add(String.valueOf(cfg.getFfmpegCrf()));
         cmd.add("-pix_fmt");
         cmd.add("yuv420p");
+        if (hasAudio) {
+            cmd.add("-c:a");
+            cmd.add("aac");
+            cmd.add("-b:a");
+            cmd.add("32k");
+            // 帧可能因队列满被丢弃，视频与语音时长不会完全一致；取短的避免长时间音画错位
+            cmd.add("-shortest");
+        }
         cmd.add("-movflags");
         cmd.add("+faststart");
         cmd.add(mp4.toString());
         return cmd;
+    }
+
+    private static long sizeOf(Path path) {
+        try {
+            return Files.size(path);
+        } catch (IOException e) {
+            return 0;
+        }
     }
 
     /** 执行 ffmpeg；stderr/stdout 重定向到日志文件而非读进 Java 内存（Java 8 无 Redirect.DISCARD）。 */

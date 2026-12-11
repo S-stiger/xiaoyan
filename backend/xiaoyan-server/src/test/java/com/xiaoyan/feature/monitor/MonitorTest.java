@@ -77,6 +77,31 @@ class MonitorTest {
         assertEquals(403, call("/api/monitor/ticket", "POST", "{}", deniedToken).path("code").asInt());
         assertEquals(403, call("/api/monitor/audio/speak", "POST", "{}", deniedToken).path("code").asInt());
         assertEquals(403, call("/api/monitor/media-ticket", "POST", "{}", deniedToken).path("code").asInt());
+        assertEquals(403, call("/api/monitor/baby/status", "GET", null, deniedToken).path("code").asInt());
+        assertEquals(403, call("/api/monitor/baby/switch", "POST", "{}", deniedToken).path("code").asInt());
+    }
+
+    @Test
+    void babySwitchRequiresRealDeviceAndHandlesModelNotReady() throws Exception {
+        // 不存在的设备：拒绝
+        assertEquals(400, call("/api/monitor/baby/switch", "POST",
+                "{\"deviceId\":\"phone-nope\",\"enabled\":true}", allowedToken).path("code").asInt());
+
+        // 真实连入的设备：模型未就绪时开启返回 503，关闭永远可用
+        multipartUpload("phone-baby-1", JPEG);
+        JsonNode on = call("/api/monitor/baby/switch", "POST",
+                "{\"deviceId\":\"phone-baby-1\",\"enabled\":true}", allowedToken);
+        // 测试环境无 baby.onnx，模型未就绪 → 503；若部署了模型则为 0
+        assertTrue(on.path("code").asInt() == 503 || on.path("code").asInt() == 0);
+        JsonNode off = call("/api/monitor/baby/switch", "POST",
+                "{\"deviceId\":\"phone-baby-1\",\"enabled\":false}", allowedToken);
+        assertEquals(0, off.path("code").asInt());
+
+        // status：available 与 enabled 均为布尔
+        JsonNode status = call("/api/monitor/baby/status?deviceId=phone-baby-1", "GET", null, allowedToken);
+        assertEquals(0, status.path("code").asInt());
+        assertTrue(status.path("data").has("available"));
+        assertTrue(status.path("data").has("enabled"));
     }
 
     @Test

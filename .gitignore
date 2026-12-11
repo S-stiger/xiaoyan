@@ -9,10 +9,22 @@ frontend/.env
 **/target/
 backend/.mvn/timing/
 *.class
-# 前端构建写入的后端静态资源（由 npm run build:backend 生成）
-backend/xiaoyan-server/src/main/resources/static/
+# 前端构建写入的后端静态资源（由 npm run build:backend 生成）。
+# 用 /* 只忽略直接子项，保留 apk/ 目录：版本清单是源码级配置，须进版本库。
+backend/xiaoyan-server/src/main/resources/static/*
+!backend/xiaoyan-server/src/main/resources/static/apk/
+# apk 目录内只纳入占位清单，安装包本体由发布脚本生成、不进版本库
+backend/xiaoyan-server/src/main/resources/static/apk/*
+!backend/xiaoyan-server/src/main/resources/static/apk/manifest.json
 
 # 系统文件
 .DS_Store
 .idea/
 *.iml
+
+# APK 本地签名凭据（含密码，绝不提交）；模板 signing.local.example.ps1 仍需进版本库
+app/monitor/signing.local.ps1
+# Android/Gradle 本地构建产物
+app/monitor/.gradle/
+app/monitor/local.properties
+app/monitor/app/build/

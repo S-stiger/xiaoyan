@@ -1,6 +1,6 @@
 /** 自研手机的 SSE 画面源：申请临时票据收帧，票据失效后退避重连。 */
 import { API_BASE } from '../../shared/api/request';
-import { monitorApi } from '../api/monitorApi';
+import { monitorApi, type BabyActivity } from '../api/monitorApi';
 import { fromBase64 } from '../audio/pcm';
 
 export type StreamState = 'ONLINE' | 'OFFLINE';
@@ -9,6 +9,7 @@ export interface StreamHandlers {
   onFrame: (jpeg: string) => void;
   onAudio: (pcm: Int16Array) => void;
   onActivity: () => void;
+  onBabyActivity?: (activity: BabyActivity) => void;
   onStatus: (state: StreamState, fps: number, waitingSeconds: number) => void;
   onReconnecting: () => void;
   onError: () => void;
@@ -71,6 +72,26 @@ export class AppStreamSource {
       this.retries = 0;
       this.handlers.onAudio(fromBase64(data.pcm));
       this.handlers.onActivity();
+    });
+
+    es.addEventListener('activity', (event) => {
+      const data = parseData((event as MessageEvent).data);
+      if (typeof data?.state !== 'string') return;
+      const state = data.state;
+      if (state !== 'OFF' && state !== 'NO_BABY' && state !== 'QUIET' && state !== 'MOVING') return;
+      const box = data.box && typeof data.box === 'object'
+        ? data.box as Record<string, unknown>
+        : undefined;
+      const parsed: BabyActivity = {
+        state,
+        hasBaby: data.hasBaby === true,
+        sinceMs: typeof data.sinceMs === 'number' ? data.sinceMs : Date.now(),
+      };
+      if (box && typeof box.x === 'number' && typeof box.y === 'number'
+        && typeof box.w === 'number' && typeof box.h === 'number') {
+        parsed.box = { x: box.x, y: box.y, w: box.w, h: box.h };
+      }
+      this.handlers.onBabyActivity?.(parsed);
     });
 
     es.addEventListener('status', (event) => {

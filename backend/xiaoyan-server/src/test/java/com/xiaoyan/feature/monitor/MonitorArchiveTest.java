@@ -128,6 +128,81 @@ class MonitorArchiveTest {
     }
 
     // ------------------------------------------------------------------
+    // 语音留存
+    // ------------------------------------------------------------------
+
+    @Test
+    void offerAudioWritesPcmIntoHourDir() throws Exception {
+        MonitorArchiveService svc = service(props(temp.resolve("j1"), 100));
+        long t = hourMs(2026, 12, 9, 16);
+        byte[] pcm = new byte[]{1, 2, 3, 4, 5, 6};
+        svc.offerAudio("phone-a", pcm, t);
+        svc.flushAudio();
+        assertEquals(1, svc.audioWrittenCount());
+
+        Path shard = temp.resolve("j1").resolve("phone-a")
+                .resolve(MonitorArchiveService.dateOf(t)).resolve(MonitorArchiveService.hourOf(t));
+        assertArrayEquals(pcm, Files.readAllBytes(shard.resolve(MonitorArchiveService.AUDIO_FILE)));
+    }
+
+    @Test
+    void finalizeFreezesAudioOfThatHour() throws Exception {
+        MonitorArchiveService svc = service(props(temp.resolve("j2"), 100));
+        long t = hourMs(2026, 12, 9, 17);
+        byte[] pcm = new byte[]{9, 8};
+        svc.offerAudio("phone-a", pcm, t);
+        svc.flushAudio();
+
+        // 推一帧画面并收尾该小时，模拟整点切换
+        svc.offer("phone-a", JPEG, t);
+        svc.flush();
+        svc.finalizeCurrentShard();
+
+        Path shard = temp.resolve("j2").resolve("phone-a")
+                .resolve(MonitorArchiveService.dateOf(t)).resolve(MonitorArchiveService.hourOf(t));
+        assertTrue(Files.exists(shard.resolve(MonitorArchiveService.AUDIO_FROZEN)));
+        assertTrue(Files.exists(shard.resolve(MonitorArchiveService.READY_FILE)));
+
+        // 收尾后再来的同小时语音应被丢弃，不会写进已完成的成片
+        svc.offerAudio("phone-a", pcm, t);
+        svc.flushAudio();
+        assertArrayEquals(pcm, Files.readAllBytes(shard.resolve(MonitorArchiveService.AUDIO_FILE)));
+        assertEquals(1, svc.audioWrittenCount());
+    }
+
+    @Test
+    void audioDisabledDoesNotWritePcm() throws Exception {
+        MonitorProperties p = props(temp.resolve("j3"), 100);
+        p.getArchive().setAudioEnabled(false);
+        MonitorArchiveService svc = service(p);
+        svc.offerAudio("phone-a", new byte[]{1, 2}, hourMs(2026, 12, 9, 16));
+        svc.flushAudio();
+        assertEquals(0, svc.audioWrittenCount());
+    }
+
+    @Test
+    void commandMixesAudioOnlyWhenPcmExists() throws Exception {
+        MonitorProperties p = props(temp.resolve("j4"), 10);
+        MonitorArchiveEncoder enc = new MonitorArchiveEncoder(p);
+        Path shard = temp.resolve("j4").resolve("phone").resolve("2026-12-10").resolve("18");
+        Path frames = shard.resolve(MonitorArchiveService.FRAMES_DIR);
+        Files.createDirectories(frames);
+        Path audio = shard.resolve(MonitorArchiveService.AUDIO_FILE);
+
+        Files.write(audio, new byte[]{1, 2, 3, 4});
+        List<String> withSound = enc.command(frames, MonitorArchiveEncoder.mp4Path(shard), 25);
+        assertTrue(withSound.contains("s16le"), "裸 PCM 应作为第二路输入");
+        assertTrue(withSound.contains("8000"), "采样率应显式指定");
+        assertTrue(withSound.contains("aac"), "音轨应编成 AAC");
+        assertTrue(withSound.contains("-shortest"), "音画时长不等时取短的");
+
+        Files.delete(audio);
+        List<String> videoOnly = enc.command(frames, MonitorArchiveEncoder.mp4Path(shard), 25);
+        assertFalse(videoOnly.contains("s16le"), "没有语音时保持纯视频命令");
+        assertFalse(videoOnly.contains("-shortest"));
+    }
+
+    // ------------------------------------------------------------------
     // 转码辅助
     // ------------------------------------------------------------------
 

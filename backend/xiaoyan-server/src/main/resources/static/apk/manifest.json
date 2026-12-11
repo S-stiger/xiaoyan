@@ -1,0 +1,9 @@
+{
+    "versionCode":  1,
+    "versionName":  "1.0.0",
+    "changelog":  "初次发布",
+    "apkUrl":  "/apk/xiaoyan-monitor-1.0.0.apk",
+    "sha256":  "0d15172d62ec7b19ba0423f21014a187ec408b52fc91e33164ee2dca91729a23",
+    "forceUpdate":  false,
+    "minSupportedCode":  0
+}

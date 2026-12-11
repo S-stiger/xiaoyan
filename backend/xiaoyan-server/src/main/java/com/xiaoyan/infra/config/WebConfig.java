@@ -37,7 +37,9 @@ public class WebConfig implements WebMvcConfigurer {
                 .excludePathPatterns("/api/health", "/api/auth/code", "/api/auth/login", "/api/auth/check-email",
                         // 监控：设备侧连接即登记、SSE 用一次性票据、网关回调用共享密钥，各自鉴权
                         "/api/monitor/publish", "/api/monitor/audio/upload", "/api/monitor/audio/poll",
-                        "/api/monitor/stream/**", "/api/monitor/media-auth");
+                        "/api/monitor/stream/**", "/api/monitor/media-auth",
+                        // APK 版本检查：设备端无登录态，读公开的版本清单
+                        "/api/app/version");
     }
 
     /**

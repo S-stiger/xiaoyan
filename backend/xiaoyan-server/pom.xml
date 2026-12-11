@@ -20,6 +20,10 @@
     <frontend.dir>${project.basedir}/../../frontend</frontend.dir>
     <!-- 仅打后端包时可用 -DskipFrontend=true 跳过前端构建 -->
     <skipFrontend>false</skipFrontend>
+    <!-- 监控 APK 工程位置；打包时自动编译并签名，产物与清单写入 static/apk -->
+    <apk.dir>${project.basedir}/../../app/monitor</apk.dir>
+    <!-- 打后端包默认会一并编 APK；-DskipApk=true 可跳过（如本机无 Android SDK 时） -->
+    <skipApk>false</skipApk>
   </properties>
 
   <dependencies>
@@ -73,6 +77,12 @@
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>
       <scope>test</scope>
+    </dependency>
+    <!-- 婴儿看护：ONNX Runtime 推理引擎。jar 自带各平台 native 库，运行时自动解压加载，服务器无需另装环境。 -->
+    <dependency>
+      <groupId>com.microsoft.onnxruntime</groupId>
+      <artifactId>onnxruntime</artifactId>
+      <version>1.16.3</version>
     </dependency>
   </dependencies>
 
@@ -188,6 +198,28 @@
               <arguments>
                 <argument>/c</argument>
                 <argument>npm run build:backend</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- 自动编译 + 签名监控 APK：读后端 application.yml 的版本，生成 static/apk 与 manifest.json。
+               放在前端构建之后、assembly 之前，确保 APK 与清单被一起打进 zip。-DskipApk=true 跳过。 -->
+          <execution>
+            <id>build-apk</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${skipApk}</skip>
+              <executable>powershell.exe</executable>
+              <workingDirectory>${apk.dir}</workingDirectory>
+              <arguments>
+                <argument>-NoProfile</argument>
+                <argument>-NonInteractive</argument>
+                <argument>-ExecutionPolicy</argument>
+                <argument>Bypass</argument>
+                <argument>-File</argument>
+                <argument>build-apk.ps1</argument>
               </arguments>
             </configuration>
           </execution>

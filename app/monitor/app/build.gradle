@@ -1,5 +1,12 @@
 apply plugin: 'com.android.application'
 
+// 版本号唯一来源：项目根目录的 version.properties。
+// build.gradle 与发布脚本都读同一份文件，避免 APK 内版本与后端清单对不上。
+def versionProps = new Properties()
+file("${rootDir}/version.properties").withInputStream { versionProps.load(it) }
+def appVersionCode = versionProps.getProperty('app.versionCode').trim().toInteger()
+def appVersionName = versionProps.getProperty('app.versionName').trim()
+
 android {
     // AGP 7.x 要求显式声明 namespace
     namespace 'com.xiaoyan.monitor'
@@ -9,14 +16,31 @@ android {
         applicationId "com.xiaoyan.monitor"
         minSdk 21
         targetSdk 33
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
+    }
+
+    // 自动签名配置：仅当打包脚本通过 -PapkStorePass 等属性传入时才启用。
+    // 日常在 Android Studio 手动打包不传这些属性，走 Studio 自己的签名，互不干扰。
+    signingConfigs {
+        release {
+            if (project.hasProperty('apkStorePass')) {
+                storeFile file(project.property('apkStoreFile'))
+                storePassword project.property('apkStorePass')
+                keyAlias project.property('apkKeyAlias')
+                keyPassword project.property('apkKeyPass')
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // 有自动签名参数时才挂签名；否则保持未签名，交给 Studio
+            if (project.hasProperty('apkStorePass')) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
@@ -26,6 +50,8 @@ android {
     }
 }
 
-// 刻意不引入任何第三方依赖：HttpURLConnection + org.json + Camera/AudioRecord/AudioTrack 均为框架自带
+// 仅引入 AndroidX Core 以使用 FileProvider（Android 7+ 安装 APK 必须用 content://）。
+// 其余能力仍用框架自带：HttpURLConnection + org.json + Camera/AudioRecord/AudioTrack。
 dependencies {
+    implementation 'androidx.core:core:1.9.0'
 }

@@ -4,10 +4,12 @@ import NavBar from '../../shared/components/NavBar.vue';
 import { app, go, showToast } from '../../app/stores/app';
 import { auth, openLogin } from '../../app/stores/auth';
 import { onScreenEnter } from '../../app/stores/screenEnter';
-import { monitorApi, type MonitorDevice } from '../api/monitorApi';
+import { monitorApi, type MonitorDevice, type BabyActivity } from '../api/monitorApi';
 import { canCapture, capture, playChunk, resetAudioClock, toBase64 } from '../audio/pcm';
+import { announceIfNeeded, isWakeTransition, resetAlert, unlockAlert } from '../audio/babyAlert';
 import { AppStreamSource, type StreamState } from '../source/AppStreamSource';
 import { CameraHlsSource } from '../source/CameraHlsSource';
+import { boxPercent, containRect } from '../utils/babyBox';
 import '../styles/monitor.css';
 
 const devices = ref<MonitorDevice[]>([]);
@@ -15,6 +17,8 @@ const currentId = ref('');
 const current = computed(() => devices.value.find((d) => d.id === currentId.value) ?? null);
 const frameSrc = ref('');
 const videoEl = ref<HTMLVideoElement | null>(null);
+/** APK 画面自然尺寸，用于把检测框贴合 object-fit:contain 的实际显示区域。 */
+const frameSize = ref({ w: 0, h: 0 });
 
 const connecting = ref(false);
 const reconnecting = ref(false);
@@ -28,6 +32,43 @@ const muted = ref(true);
 const lastFrameMs = ref(0);
 const openedAt = ref(0);
 const nowMs = ref(Date.now());
+
+// 婴儿看护：检测开关 + 状态角标 + 画面上的检测框
+const babyAvailable = ref(false);
+const babyEnabled = ref(false);
+const babySwitching = ref(false);
+const babyActivity = ref<BabyActivity | null>(null);
+/**
+ * 上一次收到的 baby 状态，用于识别「安静/没宝宝 → 有动作」的醒来瞬间。
+ * null = 刚接入还没收到过状态（此时 SSE 补发的可能是旧 MOVING），不算醒来。
+ */
+let lastBabyState: string | null = null;
+/** 检测是否在跑（开且设备在线），用于按钮文案与角标显隐。 */
+const babyActive = computed(() => babyEnabled.value && online.value);
+/** 角标文案与颜色：仅在检测开启且在线时显示。 */
+const babyBadge = computed(() => {
+  if (!babyActive.value || !babyActivity.value) return null;
+  const a = babyActivity.value;
+  // 有无宝宝一律以 hasBaby 为准（与画框同源），state 只区分动静。
+  // 这样即使后端 state 偶发滞后，也不会出现「有框却说未看到宝宝」。
+  if (!a.hasBaby) return { text: '未看到宝宝', tone: 'none' };
+  if (a.state === 'MOVING') return { text: '检测到宝宝 · 有动作', tone: 'move' };
+  return { text: '检测到宝宝 · 安静', tone: 'quiet' };
+});
+/** stage 固定 4:3；检测框样式：把归一化坐标映射进 contain 显示矩形。 */
+const STAGE_ASPECT = 4 / 3;
+const babyBoxStyle = computed(() => {
+  if (!babyActive.value || !babyActivity.value?.box || !babyActivity.value.hasBaby) return null;
+  const { w, h } = frameSize.value;
+  const rect = containRect(w, h, STAGE_ASPECT);
+  const pct = boxPercent(babyActivity.value.box, rect);
+  return {
+    left: `${pct.left}%`,
+    top: `${pct.top}%`,
+    width: `${pct.width}%`,
+    height: `${pct.height}%`,
+  };
+});
 
 const online = computed(() => current.value?.kind === 'CAMERA'
   ? cameraReady.value
@@ -62,11 +103,56 @@ function closeSource(): void {
   source = null;
   frameSrc.value = '';
   cameraReady.value = false;
+  babyEnabled.value = false;
+  babyAvailable.value = false;
+  babyActivity.value = null;
+  lastBabyState = null;   // 重新接入时忽略 SSE 补发的旧状态，避免误播报
   resetAudioClock();
+  resetAlert();
+}
+
+/** 切换婴儿看护检测：调后端开关，成功后由 SSE 的 activity 事件驱动角标与框。 */
+async function toggleBaby(): Promise<void> {
+  const device = current.value;
+  if (!device || device.kind !== 'APP' || !babyAvailable.value || babySwitching.value) return;
+  const target = !babyEnabled.value;
+  // 开启检测时借这次点击手势解锁音频，后续 SSE 触发的播报才能出声
+  if (target) unlockAlert();
+  babySwitching.value = true;
+  try {
+    await monitorApi.babySwitch(device.id, target);
+    babyEnabled.value = target;
+    if (target) {
+      // 新开检测视为从「没宝宝」起步，宝宝此刻正醒着也能立刻提醒一次
+      lastBabyState = 'NO_BABY';
+    } else {
+      babyActivity.value = null;
+      lastBabyState = null;
+      resetAlert();
+    }
+  } catch (e) {
+    showToast(e instanceof Error ? e.message : '检测开关失败');
+  } finally {
+    babySwitching.value = false;
+  }
+}
+
+/** 打开设备时同步该设备的检测可用性与开关状态。 */
+async function loadBabyStatus(deviceId: string): Promise<void> {
+  try {
+    const status = await monitorApi.babyStatus(deviceId);
+    babyAvailable.value = status.available;
+    babyEnabled.value = status.enabled;
+  } catch {
+    babyAvailable.value = false;
+    babyEnabled.value = false;
+  }
 }
 
 /** 静音只影响听：屏蔽 APK 上行语音与摄像头音轨，不干扰按住说话。 */
 function toggleMute(): void {
+  // 点声音按钮也是一次手势，顺手解锁提示音（避免用户从不开检测直接听不到播报）
+  unlockAlert();
   muted.value = !muted.value;
   if (muted.value) resetAudioClock();
   if (videoEl.value) videoEl.value.muted = muted.value;
@@ -98,6 +184,7 @@ async function open(device: MonitorDevice): Promise<void> {
   nowMs.value = openedAt.value;
 
   if (device.kind === 'APP') {
+    void loadBabyStatus(device.id);
     source = new AppStreamSource(device.id, {
       onFrame: (jpeg) => { frameSrc.value = `data:image/jpeg;base64,${jpeg}`; },
       onAudio: (pcm) => { if (!muted.value && !talking.value) playChunk(pcm); },
@@ -107,6 +194,18 @@ async function open(device: MonitorDevice): Promise<void> {
         streamState.value = 'ONLINE';
         connecting.value = false;
         reconnecting.value = false;
+      },
+      onBabyActivity: (activity) => {
+        // 检测被关闭（OFF）时清掉框与角标；其余状态交给 computed 按开关显隐
+        babyActivity.value = activity.state === 'OFF' ? null : activity;
+        const prev = lastBabyState;
+        lastBabyState = activity.state === 'OFF' ? null : activity.state;
+        // 只在「安静/没宝宝 → 有动作」的瞬间播报：刚接入时 prev=null（SSE 补发的
+        // 可能是旧 MOVING）不播，持续有动作也不反复播；说话中静默避免自声叠加。
+        if (babyEnabled.value && !talking.value
+            && isWakeTransition(prev, activity.state)) {
+          announceIfNeeded(activity.state, babyEnabled.value);
+        }
       },
       onStatus: (state, rate) => {
         streamState.value = state;
@@ -215,6 +314,7 @@ async function startTalk(): Promise<void> {
     return;
   }
   talking.value = true;
+  unlockAlert();
   window.addEventListener('pointerup', endTalk);
   const deviceId = current.value.id;
   try {
@@ -274,8 +374,18 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="monitor-stage">
-      <img v-if="current?.kind === 'APP' && frameSrc" :src="frameSrc" alt="实时画面" />
+      <img v-if="current?.kind === 'APP' && frameSrc" :src="frameSrc" alt="实时画面"
+        @load="frameSize = { w: ($event.target as HTMLImageElement).naturalWidth, h: ($event.target as HTMLImageElement).naturalHeight }" />
       <video v-else-if="current?.kind === 'CAMERA'" ref="videoEl" playsinline :muted="muted"></video>
+      <!-- 婴儿检测框与状态角标：仅检测开启且在线时显示 -->
+      <template v-if="babyActive">
+        <div v-if="babyBoxStyle" class="baby-box" :style="babyBoxStyle">
+          <span class="baby-box-label">宝宝</span>
+        </div>
+        <div v-if="babyBadge" class="baby-badge" :class="babyBadge.tone">
+          <i class="baby-dot"></i><span>{{ babyBadge.text }}</span>
+        </div>
+      </template>
       <div v-if="showMask" class="monitor-mask">
         <span>{{ statusText }}</span>
         <button v-if="failed" class="monitor-retry" type="button" @click="load()">重新连接</button>
@@ -296,6 +406,14 @@ onBeforeUnmount(() => {
         type="button" @pointerdown.prevent="startTalk" @pointerup="endTalk" @pointercancel="endTalk">
         {{ talking ? '松开结束' : '按住说话' }}
       </button>
+    </div>
+    <div v-if="current?.kind === 'APP'" class="monitor-baby-row">
+      <button class="baby-switch" :class="{ on: babyEnabled, disabled: !babyAvailable }"
+        type="button" :disabled="!babyAvailable || babySwitching || !online" @click="toggleBaby">
+        <i class="baby-switch-dot"></i>
+        {{ babySwitching ? '切换中…' : babyEnabled ? '关闭宝宝检测' : '开启宝宝检测' }}
+      </button>
+      <span v-if="!babyAvailable" class="baby-hint">检测器尚未就绪</span>
     </div>
     <p class="monitor-note">仅指定邮箱可见 · 画面与语音不保存</p>
   </section>

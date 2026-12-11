@@ -14,6 +14,8 @@
     <!-- Android 14(API 34)+ 摄像头/麦克风类型前台服务需要，旧系统会自动忽略 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- 内部版本更新：Android 8(API 26)+ 安装 APK 需要，用户还需在系统设置里允许本应用安装未知来源 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- 无摄像头设备也允许安装，进入 App 后给出提示 -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -42,6 +44,17 @@
             android:name=".MonitorService"
             android:exported="false"
             android:foregroundServiceType="camera|microphone" />
+
+        <!-- 内部版本更新：Android 7+ 禁止 file:// 安装，必须用 FileProvider 生成 content:// Uri -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>
