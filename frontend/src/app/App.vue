@@ -15,6 +15,7 @@ import AdminCodesPage from '../slot/pages/AdminCodesPage.vue';
 import PointsPage from '../slot/pages/PointsPage.vue';
 import LeaderboardPage from '../slot/pages/LeaderboardPage.vue';
 import PetBattlePage from '../pet/pages/PetBattlePage.vue';
+import XmasPage from '../xmas/pages/XmasPage.vue';
 import MonitorPage from '../monitor/pages/MonitorPage.vue';
 import { app, closeBook, closeModal, go } from './stores/app';
 import { auth, initAuth, openLogin } from './stores/auth';
@@ -67,6 +68,7 @@ onMounted(() => {
     <PointsPage />
     <LeaderboardPage />
     <PetBattlePage />
+    <XmasPage />
     <MonitorPage />
 
     <div id="flyLayer"></div>

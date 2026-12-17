@@ -1,0 +1,450 @@
+/**
+ * UI 样式照搬自 starlit-christmas-tree（Apache-2.0），按小严项目改造：
+ * 1) 写死色值抽成 CSS 变量（--accent/--glow/--xmas-bg），由 themes.ts 注入，保住四套主题切换；
+ * 2) 尺寸从 100vw/100vh 改为跟随 .phone 容器，390px 单屏不裁切；
+ * 3) 布局对齐源项目：主画面只有顶部标题 + 左下角一个淡胶囊返回，绝不堆叠控件遮挡树。
+ */
+@font-face {
+  font-family: 'Cinzel';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/xmas-assets/fonts/cinzel.woff2') format('woff2');
+}
+.xmas-page * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+
+/* 主题变量默认值（运行时由 themes.ts 覆盖） */
+.xmas-page.screen {
+  --accent: #A83232;
+  --glow: rgba(196, 92, 72, 0.42);
+  --xmas-bg: #1a0d0a;
+}
+
+/* 全屏容器：脱离 390px 的 .app-shell 限制，用 fixed 铺满整个视口，
+   避免桌面预览时左右露出米色 body 背景；树的相机 fit 会按新宽高比重新计算，不变形。 */
+.xmas-page.screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: var(--app-vh, 100dvh);
+  padding: 0;
+  overflow: hidden;
+  background: var(--xmas-bg);
+  transition: background 0.8s ease;
+}
+.xmas-page .phone {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 1. Scene Layers */
+.xmas-page .xmas-canvas-container,
+.xmas-page #xmas-fireworks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.xmas-page .xmas-canvas-container { z-index: 1; }
+.xmas-page #xmas-fireworks { z-index: 2; pointer-events: none; }
+.xmas-page .xmas-canvas,
+.xmas-page .xmas-fx-canvas { display: block; width: 100%; height: 100%; }
+.xmas-page .xmas-canvas { touch-action: none; }
+
+/* 2. UI Layer (Title) */
+.xmas-page #xmas-ui-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 5vh;
+  box-sizing: border-box;
+  transition: opacity 1s;
+}
+/* 对齐源项目 h1：Cinzel 金渐变 + 字距 + 柔光，390px 容器内自适应 */
+.xmas-page h1.xmas-title {
+  color: #fceea7;
+  font-size: clamp(20px, 8.5vw, 34px);
+  margin: 0;
+  font-weight: 400;
+  letter-spacing: 6px;
+  text-shadow: 0 0 50px rgba(252, 238, 167, 0.6), 0 0 30px var(--glow);
+  background-image: linear-gradient(to bottom, #ffffff 0%, #eebb66 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-family: 'Cinzel', 'Times New Roman', serif;
+  opacity: 0.9;
+  text-align: center;
+  padding: 0 14px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+@media (max-width: 640px) {
+  .xmas-page h1.xmas-title {
+    font-size: min(9.2vw, 34px);
+    letter-spacing: 3px;
+    padding: 0 14px;
+  }
+}
+
+/* 3. Overlay Screens */
+.xmas-page .xmas-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--xmas-bg);
+  opacity: 0.94;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #f0dcae;
+  transition: opacity 0.8s ease;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 12px;
+}
+
+/* Setup Box */
+.xmas-page .xmas-setup-container {
+  width: 92%;
+  max-width: 400px;
+  max-height: 86vh;
+  max-height: 86dvh;
+  overflow-y: auto;
+  padding: 24px 18px;
+  border: 1px solid var(--glow);
+  background: rgba(26, 15, 6, 0.74);
+  border-radius: 14px;
+  text-align: center;
+  box-shadow: 0 0 80px var(--glow), inset 0 0 46px rgba(255, 214, 150, 0.05);
+}
+.xmas-page .xmas-setup-group { margin-bottom: 18px; text-align: left; }
+.xmas-page .xmas-setup-label { display: block; margin-bottom: 8px; font-size: 12px; letter-spacing: 1px; color: #c0a988; }
+.xmas-page .xmas-setup-input {
+  width: 100%;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid #5c4a35;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+  border-radius: 6px;
+}
+.xmas-page .xmas-setup-input:focus { outline: none; border-color: var(--accent); }
+.xmas-page .xmas-file-wrapper { position: relative; overflow: hidden; display: inline-block; width: 100%; }
+.xmas-page .xmas-file-btn {
+  border: 1px solid var(--glow);
+  color: #f5d9a4;
+  background: transparent;
+  padding: 12px;
+  width: 100%;
+  cursor: pointer;
+  transition: 0.3s;
+  font-size: 12px;
+  letter-spacing: 1px;
+  border-radius: 6px;
+}
+.xmas-page .xmas-file-btn:hover { background: rgba(240, 210, 150, 0.1); }
+.xmas-page .xmas-file-btn.selected { background: var(--accent); color: #fff; }
+/* 已选照片缩略图列表：可逐张移除 */
+.xmas-page .xmas-photo-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  max-height: 132px;
+  overflow-y: auto;
+}
+.xmas-page .xmas-photo-item {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+}
+.xmas-page .xmas-photo-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--glow);
+}
+.xmas-page .xmas-photo-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  line-height: 16px;
+  text-align: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.xmas-page .xmas-action-btn {
+  background: linear-gradient(to bottom, #fff6dc, #f2c76f 55%, #dfa040);
+  color: #241505;
+  border: none;
+  padding: 13px 36px;
+  font-size: 15px;
+  letter-spacing: 3px;
+  cursor: pointer;
+  margin-top: 8px;
+  font-weight: bold;
+  box-shadow: 0 0 38px var(--glow);
+  transition: transform 0.2s, box-shadow 0.2s;
+  border-radius: 8px;
+}
+.xmas-page .xmas-action-btn:hover { box-shadow: 0 0 66px var(--glow); }
+.xmas-page .xmas-action-btn:active { transform: scale(0.95); }
+.xmas-page .xmas-ghost-btn {
+  border: 1px solid var(--glow);
+  color: #f5d9a4;
+  background: transparent;
+  padding: 10px 24px;
+  font-size: 13px;
+  letter-spacing: 2px;
+  cursor: pointer;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.xmas-page .xmas-exit-btn {
+  border: none;
+  color: rgba(255, 255, 255, 0.5);
+  background: transparent;
+  padding: 8px 24px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  cursor: pointer;
+  margin-top: 10px;
+}
+.xmas-page .xmas-exit-btn:hover { color: #fff; }
+
+/* 主题选择 */
+.xmas-page .xmas-theme-row { display: flex; gap: 8px; justify-content: center; }
+.xmas-page .xmas-theme-chip {
+  flex: 1;
+  border: 1px solid var(--glow);
+  background: transparent;
+  color: #d8c9a8;
+  border-radius: 8px;
+  padding: 9px 4px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.xmas-page .xmas-theme-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* 加载态 */
+.xmas-page .xmas-spinner {
+  width: 40px;
+  height: 40px;
+  border: 2px solid rgba(240, 200, 130, 0.18);
+  border-top: 2px solid #f5c966;
+  border-radius: 50%;
+  animation: xmas-spin 1s infinite linear;
+  margin-bottom: 20px;
+}
+@keyframes xmas-spin { to { transform: rotate(360deg); } }
+.xmas-page .xmas-loader-text { font-size: 13px; letter-spacing: 2px; color: #b09a7a; text-align: center; line-height: 1.7; }
+
+/* 照片放大（FOCUS） */
+.xmas-page .xmas-photo-focus {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(10, 6, 3, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.xmas-page .xmas-photo-focus img {
+  max-width: 82%;
+  max-height: 70%;
+  border-radius: 12px;
+  border: 1px solid var(--glow);
+  box-shadow: 0 0 48px var(--glow);
+  object-fit: contain;
+}
+.xmas-page .xmas-photo-focus span { font-size: 12px; letter-spacing: 2px; color: #b09a7a; }
+.xmas-page .xmas-photo-nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.xmas-page .xmas-photo-nav button {
+  pointer-events: auto;
+  border: 1px solid var(--glow);
+  color: #f5d9a4;
+  background: transparent;
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.xmas-page .xmas-photo-nav span { font-size: 12px; color: #f5d9a4; }
+.xmas-page .xmas-photo-back { cursor: pointer; pointer-events: auto; }
+
+/* 右上角静音图标：只留图标，不占标题位置 */
+.xmas-page .xmas-sound-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 220;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.34);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  cursor: pointer;
+  transition: color 0.25s, border-color 0.25s, background 0.25s;
+}
+.xmas-page .xmas-sound-btn:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(0, 0, 0, 0.62);
+}
+
+/* 摄像头画中画 + 手势说明：仅显示画面时出现，镜像符合自拍直觉 */
+.xmas-page .xmas-camera-panel {
+  position: absolute;
+  top: 96px;
+  right: 14px;
+  z-index: 205;
+  width: 132px;
+  pointer-events: none;
+}
+.xmas-page .xmas-camera-preview {
+  display: block;
+  width: 100%;
+  height: 84px;
+  object-fit: cover;
+  transform: scaleX(-1);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+.xmas-page .xmas-gesture-help {
+  margin-top: 6px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 6, 3, 0.7);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}
+.xmas-page .xmas-gesture-help-title {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--accent);
+  margin-bottom: 5px;
+}
+.xmas-page .xmas-gesture-help-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.78);
+}
+.xmas-page .xmas-gesture-help-row span {
+  flex: 0 0 34px;
+  color: #fff;
+  letter-spacing: 1px;
+}
+
+/* 左下角入口胶囊：对齐源项目 #back-menu，极淡、不遮挡树 */
+.xmas-page .xmas-entry {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  z-index: 210;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.xmas-page .xmas-entry-btn {
+  pointer-events: auto;
+  font: 12px/1 'Microsoft YaHei', sans-serif;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.34);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.25s, border-color 0.25s, background 0.25s;
+}
+.xmas-page .xmas-entry-btn:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(0, 0, 0, 0.62);
+}
+.xmas-page .xmas-entry-btn.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.xmas-page .xmas-entry-btn.is-disabled:hover {
+  color: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.34);
+}
+
+/* 诊断面板 F12 */
+.xmas-page #xmas-diag {
+  position: fixed;
+  left: 14px;
+  top: 14px;
+  z-index: 70;
+  font: 11px/1.75 Consolas, "Microsoft YaHei", monospace;
+  color: #f0dcb4;
+  background: rgba(22, 13, 6, 0.58);
+  border: 1px solid var(--glow);
+  padding: 9px 12px;
+  border-radius: 8px;
+  pointer-events: none;
+  white-space: pre;
+}
+.xmas-page #xmas-diag:empty { display: none; }
+
+/* 入场淡入：纯 CSS 自动结束，即使脚本报错也不会把画面永远盖住 */
+.xmas-page .xmas-fade-in {
+  position: absolute;
+  inset: 0;
+  background: var(--xmas-bg);
+  z-index: 300;
+  opacity: 1;
+  pointer-events: none;
+  animation: xmas-fadeAway 1.2s ease 0.15s forwards;
+}
+@keyframes xmas-fadeAway { to { opacity: 0; visibility: hidden; } }
+.xmas-page .xmas-fade-in.gone { opacity: 0; visibility: hidden; transition: opacity 0.4s; animation: none; }

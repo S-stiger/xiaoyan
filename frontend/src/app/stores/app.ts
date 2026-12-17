@@ -4,7 +4,7 @@ import { api } from '../../shared/api/request';
 import { clearHistory, loadHistory, saveHistory, type CastRecord } from '../../divination/utils/storage';
 import { auth } from './auth';
 
-export type Screen = 'menu' | 'home' | 'ask' | 'cast' | 'result' | 'history' | 'slot' | 'slotAgent' | 'admin' | 'points' | 'adminCodes' | 'leaderboard' | 'petBattle' | 'monitor';
+export type Screen = 'menu' | 'home' | 'ask' | 'cast' | 'result' | 'history' | 'slot' | 'slotAgent' | 'admin' | 'points' | 'adminCodes' | 'leaderboard' | 'petBattle' | 'monitor' | 'xmas';
 
 export interface ModalState {
   title: string;

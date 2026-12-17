@@ -122,8 +122,8 @@ public class MonitorProperties {
         private int motionThreshold = 25;
         /** ROI 内变化像素比例阈值：超过且连续 activeFrames 次判为有动作。 */
         private double motionRatio = 0.08;
-        /** 连续几次超阈值判定为有动作。 */
-        private int activeFrames = 3;
+        /** 衰减计数达到几次判为有动作（达标 +1、不达标 -1）。默认 2：约 1 秒的翻身/伸腿即可检出。 */
+        private int activeFrames = 2;
         /** 持续多少秒低于阈值判定为安静。 */
         private int quietSeconds = 5;
 

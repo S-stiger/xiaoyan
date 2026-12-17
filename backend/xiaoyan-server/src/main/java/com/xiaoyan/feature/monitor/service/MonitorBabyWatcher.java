@@ -28,6 +28,9 @@ public class MonitorBabyWatcher {
     /** 灰度图分辨率：动静判定用，越小越省算力。 */
     private static final int GRAY_W = 48;
     private static final int GRAY_H = 36;
+    /** ROI 指纹网格：两帧各自按自己的检测框提取，比较区域内部结构而不是画面绝对位置。 */
+    private static final int FP_W = 20;
+    private static final int FP_H = 20;
     private static final int QUEUE_CAPACITY = 300;
 
     private final MonitorProperties props;
@@ -62,10 +65,11 @@ public class MonitorBabyWatcher {
         String status = "NO_BABY";   // NO_BABY / QUIET / MOVING
         boolean hasBaby;
         BabyActivity.Box box;
-        int activeCount;             // 连续超阈值次数
+        int activeCount;             // 衰减计数：达标 +1、不达标 -1（替代原来清零式连续计数）
         long lastActiveAt;           // 最近一次判为有动作的时间
         long sinceMs;                // 当前状态起始时间
-        int[] lastGray;              // 上一帧灰度图
+        int[] lastGray;              // 上一帧灰度图（已高斯模糊）
+        BabyActivity.Box lastBox;    // 上一帧检测框：取上一帧 ROI 指纹时用它，抵消框抖动
     }
 
     public MonitorBabyWatcher(MonitorProperties props, MonitorStreamHub hub) {
@@ -141,29 +145,36 @@ public class MonitorBabyWatcher {
         boolean hasBaby = box != null;
         double ratio = 0;
         int[] gray = null;
+        int[] curFp = null;
         if (hasBaby) {
             try {
                 javax.imageio.ImageIO.setUseCache(false);
                 java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(
                         new java.io.ByteArrayInputStream(frame.jpeg));
                 if (img != null) {
-                    gray = MotionAnalyzer.gray(img, GRAY_W, GRAY_H);
-                    ratio = MotionAnalyzer.changedRatio(st.lastGray, gray, box,
-                            GRAY_W, GRAY_H, cfg.getMotionThreshold(),
-                            cfg.getRoiExpandWidth(), cfg.getRoiExpandDown());
+                    gray = MotionAnalyzer.gray(img, GRAY_W, GRAY_H); // 已含高斯模糊
+                    curFp = MotionAnalyzer.roiFingerprint(gray, GRAY_W, GRAY_H, box,
+                            FP_W, FP_H, cfg.getRoiExpandWidth(), cfg.getRoiExpandDown());
+                    // 关键：上一帧用它自己的检测框取指纹，当前帧用它自己的框取指纹。
+                    // 两帧的 ROI 都锚定在"各自的宝宝区域"上，框的整体平移被抵消，
+                    // 比较的是区域内部结构变化，避免框抖动被算成宝宝在动。
+                    int[] prevFp = (st.lastGray != null && st.lastBox != null)
+                            ? MotionAnalyzer.roiFingerprint(st.lastGray, GRAY_W, GRAY_H, st.lastBox,
+                                    FP_W, FP_H, cfg.getRoiExpandWidth(), cfg.getRoiExpandDown())
+                            : null;
+                    ratio = MotionAnalyzer.changedRatio(prevFp, curFp, cfg.getMotionThreshold());
                 }
             } catch (Throwable t) {
                 log.warn("动静分析失败：{}", t.getMessage());
             }
         }
         st.lastGray = gray;
-        if (!hasBaby) {
-            st.activeCount = 0;
-        } else if (ratio >= cfg.getMotionRatio()) {
-            st.activeCount++;
+        st.lastBox = box;
+        // 达标 +1、不达标 -1 的衰减计数：短促动作也能累积，偶发噪点被消化
+        st.activeCount = MotionAnalyzer.nextActiveCount(
+                st.activeCount, ratio, cfg.getMotionRatio(), cfg.getActiveFrames());
+        if (ratio >= cfg.getMotionRatio()) {
             st.lastActiveAt = System.currentTimeMillis();
-        } else {
-            st.activeCount = 0;
         }
 
         String next = hasBaby

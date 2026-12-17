@@ -70,6 +70,24 @@ async function enterFeature(screen: Screen): Promise<void> {
         <span class="feature-arrow" aria-hidden="true">›</span>
       </button>
 
+      <button class="feature-card" type="button" @click="enterFeature('xmas')">
+        <span class="feature-icon">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 6L14 20h5l-7 11h9v7h6v-7h9l-7-11h5z" fill="#3E7A46" />
+            <path d="M24 6L18 18h4l-5 9h5v9h4v-9h5l-5-9h4z" fill="#2B5E38" opacity=".7" />
+            <path d="M24 5l1.8 4.2 4.5.4-3.4 3 1 4.4L24 15l-3.9 2 1-4.4-3.4-3 4.5-.4z" fill="#D4A44C" />
+            <circle cx="24" cy="17" r="1.4" fill="#A83232" />
+            <circle cx="19" cy="23" r="1.2" fill="#D4A44C" />
+            <circle cx="29" cy="26" r="1.2" fill="#A83232" />
+          </svg>
+        </span>
+        <span class="feature-body">
+          <b>星光圣诞树</b>
+          <small>手势互动 · 聚散星光</small>
+        </span>
+        <span class="feature-arrow" aria-hidden="true">›</span>
+      </button>
+
       <button v-if="auth.monitorAllowed" class="feature-card" type="button" @click="enterFeature('monitor')">
         <span class="feature-icon">
           <svg viewBox="0 0 48 48" aria-hidden="true">
